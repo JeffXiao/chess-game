@@ -2,7 +2,7 @@
 //
 // Everything the game remembers lives here: the engine position plus
 // every field the original `ui` object held (language, level, flip,
-// 3D, sound, selection, clocks, hints, captured pieces, …). Nothing
+// sound, selection, clocks, hints, captured pieces, …). Nothing
 // else mutates game state — the view only reads it, the drag
 // controller only asks it to move, and main only calls the explicit
 // actions below. After every state-changing action the game notifies
@@ -34,7 +34,6 @@ export class ChessGame {
     this.lang = this.readStoredLang();
     this.level = "medium";
     this.flipped = false;
-    this.view3d = false;         // false = flat 2D board, true = tilted 3D board
     this.sound = true;
     this.selected = -1;          // selected square index, or -1
     this.selectedMoves = [];     // legal moves from the selected square
@@ -422,17 +421,6 @@ export class ChessGame {
     this.lang = code;
     this.persistLang(code);
     this.refreshStatusText();
-    this.notify();
-  }
-
-  // One toggle button: it reads "3D" on the flat board (tap
-  // to go 3D) and "2D" in 3D (tap to go back flat). Switching
-  // only changes how the board is drawn — the position, the
-  // clocks, the level and whose turn it is are untouched, and
-  // click-to-move and drag-and-drop work the same in both.
-  toggleView() {
-    this.view3d = !this.view3d;
-    this.setStatus(this.statusMain, this.t(this.view3d ? "view3dOn" : "view2dOn"));
     this.notify();
   }
 

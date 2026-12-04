@@ -14,8 +14,9 @@ and insufficient-material draws. Also: per-side clocks, move list in
 algebraic notation, captured pieces, New game, Undo (a full round),
 Hint (your next best move as White — never the computer's), Flip board,
 Reset with an in-page confirmation, a globe menu for English / 中文
-(remembered across visits), a 3D / 2D view toggle, drag-and-drop and
-click-to-move, piece-name popups on hover, and sound with mute.
+(remembered across visits), drag-and-drop and click-to-move, piece-name
+popups on hover, and sound with mute. The board is flat 2D only — the
+3D / 2D view toggle was removed on Dec 4, 2026.
 
 Open `index.html` in a browser, or serve the folder (`python3 -m http.server`)
 and open it — there is no build step and no server component.
@@ -34,7 +35,7 @@ by kind; ES modules split by concern; one frozen config; one state owner):
 | `js/engine.js` | The pure chess engine — move generation, rules, evaluation, negamax + alpha-beta + quiescence search, difficulty levels, hint search, SAN. No DOM, no randomness except the injected `randomFn` of `chooseComputerMove`. |
 | `js/i18n.js` | English / Chinese strings, piece names and glyphs. |
 | `js/audio.js` | `AudioPlayer`: tiny WebAudio blips, no audio files. |
-| `js/state.js` | `ChessGame`, the one state owner: every action (new game, move, undo, hint, reset, language, view, flip, sound) goes through it, with one `isInputBlocked()` guard and `subscribe()` as the single render entry point. |
+| `js/state.js` | `ChessGame`, the one state owner: every action (new game, move, undo, hint, reset, language, flip, sound) goes through it, with one `isInputBlocked()` guard and `subscribe()` as the single render entry point. |
 | `js/drag.js` | `DragController`: an explicit state machine (`idle → pending → dragging → dropped/cancelled`). A finished drag consumes the click that follows it synchronously — never a flag cleared by a timer. |
 | `js/view.js` | Rendering only: surgical updates, DOM built with `createElement`/`textContent`, never `innerHTML` with dynamic content. |
 | `js/main.js` | Wiring: one delegated listener per container, then the game starts. |
@@ -68,8 +69,9 @@ CHESS_URL=http://127.0.0.1:8901/index.html npm run test:harness
 
 It drives the served page for real: a fresh game at each difficulty,
 Hint, Undo, drag-and-drop, Reset (No leaves the game, Yes restarts it),
-language switch, 3D toggle, Flip, and a narrow-phone overflow check —
-with zero console errors and zero failed requests.
+language switch, Flip, a check that no 3D view button exists, and a
+narrow-phone overflow check — with zero console errors and zero failed
+requests.
 
 Results at the last full run (Dec 4, 2026): **70 unit tests passing**
 (60 engine + 10 state), **15/15 harness checks passing**.
@@ -98,10 +100,15 @@ tests prove the mate itself (Fool's mate and Scholar's mate).
   undo / reset, and a timer that does fire checks `!over &&
   turn === "b"` before playing. Undo and Reset also stop a computer
   reply still waiting, instead of refusing while it thinks.
-- **The 3D toggle is applied by `render()`.** The split first wired it
-  only through the language path, so tapping 3D flipped the state and
-  nothing on screen changed. The served-build harness caught it; the
-  view now applies in the single render entry point.
+- **The 3D view toggle was removed (Dec 4, 2026).** Jeff asked for it
+  to go, so the "3D" button, the tilted-board CSS, the view state and
+  `applyView`/`toggleView`, the 3D-only `elementFromPoint` branch in
+  drag hit-testing, and the `view3d`/`view2d` strings are all gone;
+  the board is flat 2D only and drag hit-testing is plain rectangle
+  maths again. (History: the split first wired the toggle only
+  through the language path, so tapping 3D flipped the state and
+  nothing on screen changed — the served-build harness caught it
+  then; the toggle itself is now removed outright.)
 - **Clock ticks notify as `"clock"`.** A full render every second
   would dismiss the piece-name tooltip; ticks refresh the clock
   readouts only.
@@ -148,12 +155,13 @@ Walked against the skill's checklist; findings:
 ## Browser support
 
 Baseline, widely available web platform only: ES modules, `class`,
-`Set`/`Map`, `localStorage`, WebAudio, `elementFromPoint`, CSS grid,
-custom properties and `prefers-reduced-motion`. No Baseline-new
-feature is used, so no fallback or polyfill is needed; the game also
-works from `file://` only if served over HTTP(S) — ES modules are
-blocked from `file://` by the browser, so serve the folder (see above)
-rather than double-clicking `index.html`.
+`Set`/`Map`, `localStorage`, WebAudio, CSS grid, custom properties
+and `prefers-reduced-motion`. No Baseline-new feature is used, so no
+fallback or polyfill is needed; the game also works from `file://`
+only if served over HTTP(S) — ES modules are blocked from `file://`
+by the browser, so serve the folder (see above) rather than
+double-clicking `index.html`. (`elementFromPoint` was used only by
+the removed 3D drag hit-testing, so it is no longer needed.)
 
 ### Modern Web Guidance
 

@@ -42,20 +42,10 @@ function init() {
 
   // Which board square is under client point (x, y)? Computed
   // from the board's bounding box so it also works while the
-  // pointer is between squares or just off the edge.
+  // pointer is between squares or just off the edge. The board
+  // is flat 2D only, so plain rectangle maths maps a point to
+  // a square linearly — no elementFromPoint branch is needed.
   function squareFromClient(x, y) {
-    // In 3D the board is tilted in perspective, so plain
-    // rectangle maths no longer maps a point to a square
-    // linearly. Ask the browser which square is actually
-    // painted under the point instead (pieces and coordinates
-    // are pointer-events:none, and the drag ghost is too,
-    // so the answer is the square button itself).
-    if (game.view3d && document.elementFromPoint) {
-      const el = document.elementFromPoint(x, y);
-      const sqEl = el && el.closest ? el.closest(".sq") : null;
-      if (sqEl && els.board.contains(sqEl)) return parseInt(sqEl.dataset.square, 10);
-      if (sqEl) return -1;
-    }
     const rect = els.board.getBoundingClientRect();
     const cell = rect.width / 8;
     const dc = Math.floor((x - rect.left) / cell);
@@ -144,7 +134,6 @@ function init() {
   els.undoBtn.addEventListener("click", () => game.undoRound());
   els.hintBtn.addEventListener("click", () => game.requestHint());
   els.flipBtn.addEventListener("click", () => game.toggleFlip());
-  els.viewBtn.addEventListener("click", () => game.toggleView());
 
   // Sound: flip the switch, then flip which sprite icon shows.
   // The button carries sound-on / sound-off; the stylesheet hides

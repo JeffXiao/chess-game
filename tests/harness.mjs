@@ -149,14 +149,12 @@ await check("language switch translates the whole game and back", async () => {
   assert.match(await page.textContent("h1"), /Chess/);
 });
 
-await check("3D toggle tilts the board and back", async () => {
+await check("no 3D view button: board stays flat 2D", async () => {
+  // The 3D toggle was removed (Dec 4, 2026) — the button must be
+  // gone and the board must never carry the tilted-board class.
+  assert.equal(await page.locator("#viewBtn").count(), 0);
   assert.equal(await page.locator(".board.view-3d").count(), 0);
-  await page.click("#viewBtn");
-  assert.equal(await page.locator(".board.view-3d").count(), 1);
-  assert.equal(await page.textContent("#viewBtn"), "2D");
-  await page.click("#viewBtn");
-  assert.equal(await page.locator(".board.view-3d").count(), 0);
-  assert.equal(await page.textContent("#viewBtn"), "3D");
+  assert.equal(await page.locator(".board-frame.view-3d").count(), 0);
 });
 
 await check("flip board swaps the displayed orientation", async () => {

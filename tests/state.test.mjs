@@ -229,15 +229,16 @@ test("undo after checkmate reopens the game", () => {
   assert.equal(els.banner.classList.contains("show"), false);
 });
 
-test("3D toggle tilts the board and the button reads 2D, then back", () => {
+// The 3D view toggle was removed (Dec 4, 2026): the board is flat
+// 2D only, so there is no view button, no view state and no tilted
+// board class — this test locks the removal in.
+test("no 3D view: no view button, no view state, board stays flat", () => {
   const { game, els } = freshGame();
+  assert.equal(els.viewBtn, undefined);
+  assert.equal(game.view3d, undefined);
+  assert.equal(typeof game.toggleView, "undefined");
   assert.equal(els.board.classList.contains("view-3d"), false);
-  game.toggleView();
-  assert.equal(els.board.classList.contains("view-3d"), true);
-  assert.equal(els.viewBtn.textContent, "2D");
-  game.toggleView();
-  assert.equal(els.board.classList.contains("view-3d"), false);
-  assert.equal(els.viewBtn.textContent, "3D");
+  assert.equal(els.boardFrame.classList.contains("view-3d"), false);
 });
 
 test("flip swaps which square is displayed first", () => {

@@ -39,7 +39,7 @@ export function collectElements() {
     diffWhite: $("diffWhite"), diffBlack: $("diffBlack"),
     promoOverlay: $("promoOverlay"), promoChoices: $("promoChoices"),
     undoBtn: $("undoBtn"), langBtn: $("langBtn"),
-    viewBtn: $("viewBtn"), boardFrame: document.querySelector(".board-frame"),
+    boardFrame: document.querySelector(".board-frame"),
     langMenu: $("langMenu"), resetOverlay: $("resetOverlay"),
     gameTimer: $("gameTimer"), hintsCount: $("hintsCount"),
     pieceTooltip: $("pieceTooltip"),
@@ -171,14 +171,8 @@ export function render(game, els) {
   renderCaptured(game, els);
   renderMoves(game, els);
   renderClocks(game, els);
-  // The 2D/3D view is part of the render, not a side effect of the
-  // language switch: the original's toggleView called applyView
-  // directly, but here every state change flows through this one
-  // render entry point, so the board tilt and the 3D/2D label must
-  // be applied here — otherwise tapping the view button flips the
-  // state and nothing on screen changes (a bug the served-build
-  // harness caught on the first run).
-  applyView(game, els);
+  // The board is flat 2D only: the 3D view toggle was removed
+  // (Dec 4, 2026), so there is no tilt or view label to apply here.
   setStatus(els, game.statusMain, game.statusSub);
   // The thinking dot and the reset dialog follow the game state,
   // so they can never disagree with it.
@@ -299,7 +293,6 @@ export function applyLang(game, els) {
     b.setAttribute("aria-checked", b.dataset.lang === game.lang ? "true" : "false");
   });
   document.documentElement.lang = game.lang === "en" ? "en" : "zh";
-  applyView(game, els);   // the view button's label follows the language too
 }
 
 // Re-say the status line in the new language after a switch:
@@ -309,22 +302,6 @@ export function refreshStatusText(game, els) {
   game.refreshStatusText();
   setStatus(els, game.statusMain, game.statusSub);
   if (game.over && game.resultInfo) showBanner(els, resultMessage(game, game.resultInfo));
-}
-
-// ---------- 2D / 3D view ----------
-// One toggle button: it reads "3D" on the flat board (tap
-// to go 3D) and "2D" in 3D (tap to go back flat).
-export function applyView(game, els) {
-  if (els.board) els.board.classList.toggle("view-3d", game.view3d);
-  if (els.boardFrame) els.boardFrame.classList.toggle("view-3d", game.view3d);
-  if (els.viewBtn) {
-    els.viewBtn.setAttribute("aria-pressed", game.view3d ? "true" : "false");
-    const label = game.view3d ? "2D" : "3D";
-    if (els.viewBtn.textContent !== label) els.viewBtn.textContent = label;
-    const aria = translate(game.lang, game.view3d ? "view2d" : "view3d");
-    els.viewBtn.setAttribute("aria-label", aria);
-    els.viewBtn.title = aria;
-  }
 }
 
 export function applyLevel(game, els) {

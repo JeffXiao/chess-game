@@ -32,7 +32,7 @@ export class DragController {
   // board element (the "dragging" class and the ghost's cell size).
   // `squareFromClient` maps a client point to a board square; it
   // is injected because it needs the board element and the game's
-  // flip/3D state, which live outside this controller.
+  // flip state, which live outside this controller.
   constructor({ game, view, squareFromClient }) {
     this.game = game;
     this.view = view;
