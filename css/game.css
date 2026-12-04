@@ -1,0 +1,470 @@
+      /* ============================================================
+         Chess — page styling
+         Palette is defined once as CSS variables and switched by
+         the system light/dark setting. The board itself keeps the
+         classic wood tones in both modes (a real board doesn't
+         change colour at night).
+         ============================================================ */
+      :root {
+        --bg: #f4f1ea;
+        --panel: #fffdf8;
+        --panel-border: #ddd5c4;
+        --ink: #26221b;
+        --ink-soft: #6b6353;
+        --accent: #38603c;          /* deep board-green */
+        --accent-ink: #ffffff;
+        --accent-soft: #e3ecdf;
+        --danger: #a33327;
+        --gold: #b98a1c;
+        --sq-light: #f0d9b5;
+        --sq-dark: #b58863;
+        --sq-select: #7fae5a;
+        --sq-last: #e8d27a;
+        --sq-check: #e0654f;
+        --sq-hint: #6aa5d8;
+        --dot: rgba(38, 34, 27, 0.28);
+        --shadow: 0 10px 30px rgba(38, 34, 27, 0.16);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17181a;
+          --panel: #222326;
+          --panel-border: #3a3c40;
+          --ink: #ece7db;
+          --ink-soft: #a89f8d;
+          --accent: #5d9264;
+          --accent-ink: #10160f;
+          --accent-soft: #2c3a2c;
+          --danger: #e07a6a;
+          --gold: #d9ab3c;
+          --dot: rgba(20, 18, 12, 0.35);
+          --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+
+      .wrap {
+        max-width: 620px;
+        margin: 0 auto;
+        padding: 18px 16px 40px;
+      }
+
+      /* ---------- Header row: title + language/sound ---------- */
+      .topbar {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 6px;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 34px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        margin: 0;
+      }
+      h1 .king { color: var(--accent); }
+      .top-actions { display: flex; gap: 6px; }
+      .icon-btn {
+        width: 40px; height: 40px; min-width: 40px; min-height: 40px;
+        border: 1px solid var(--panel-border);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 10px;
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      /* ---------- Language menu (globe button, like the
+         crossword and Sudoku games) ---------- */
+      .lang-wrap { position: relative; }
+      .lang-menu {
+        position: absolute; right: 0; top: calc(100% + 6px);
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        padding: 4px;
+        min-width: 148px;
+        z-index: 40;
+        display: none;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .lang-menu.show { display: flex; }
+      .lang-menu button {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 14.5px;
+        text-align: left;
+        padding: 9px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        min-height: 40px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .lang-menu button:hover { background: var(--bg); }
+      .lang-menu button[aria-checked="true"] { background: var(--accent-soft); }
+      .lang-menu button .check { visibility: hidden; font-size: 14px; }
+      .lang-menu button[aria-checked="true"] .check { visibility: visible; }
+      .icon-btn:disabled { opacity: 0.4; cursor: default; }
+      .icon-btn:active:not(:disabled) { transform: translateY(1px); }
+
+      .subtitle { color: var(--ink-soft); margin: 0 0 14px; font-size: 14px; }
+
+      /* ---------- Game top bar: status left, icon actions right ---------- */
+      .game-bar {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; margin-bottom: 12px; flex-wrap: wrap;
+      }
+      .game-stats {
+        display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+        font-size: 13.5px; color: var(--ink-soft);
+      }
+      .game-stats .turn-label { font-weight: 700; color: var(--ink); font-size: 14.5px; }
+      .game-stats .stat b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+      .game-actions { display: flex; gap: 6px; align-items: center; }
+
+      /* ---------- Difficulty pill selector (like crossword) ---------- */
+      .levels {
+        display: flex;
+        gap: 4px;
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 999px;
+        padding: 4px;
+        margin-bottom: 16px;
+      }
+      .level-btn {
+        flex: 1;
+        border: 0;
+        background: transparent;
+        color: var(--ink-soft);
+        border-radius: 999px;
+        padding: 8px 4px;
+        cursor: pointer;
+        text-align: center;
+        min-height: 38px;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .level-btn .lname { display: block; font-weight: 700; font-size: 14.5px; line-height: 1.1; }
+      .level-btn .ldesc { display: none; }
+      .level-btn[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--accent-ink);
+        box-shadow: 0 1px 6px rgba(0,0,0,0.12);
+      }
+
+      /* ---------- Player bars (name, clock, captured pieces) ---------- */
+      .player-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 2px;
+        min-height: 40px;
+      }
+      .player-bar .who { font-weight: 700; font-size: 15px; white-space: nowrap; }
+      .player-bar .captured { flex: 1; font-size: 20px; line-height: 1; letter-spacing: 1px; min-height: 24px; }
+      .player-bar .captured .cap-w { color: #fafafa; text-shadow: 0 0 3px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.5); }
+      .player-bar .captured .cap-b { color: #1c1a17; text-shadow: 0 0 3px rgba(255,255,255,.35); }
+      .material-diff { font-size: 13px; color: var(--ink-soft); font-weight: 700; }
+      .clock {
+        font-variant-numeric: tabular-nums;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 17px;
+        font-weight: 700;
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 8px;
+        padding: 4px 10px;
+        min-width: 76px;
+        text-align: center;
+      }
+      .clock.active { border-color: var(--accent); color: var(--accent); }
+      .thinking-dot { display: none; font-size: 13px; color: var(--ink-soft); }
+      .thinking .thinking-dot { display: inline; }
+
+      /* ---------- The board ---------- */
+      .board-frame {
+        background: #6d4c2f;
+        padding: 10px;
+        border-radius: 10px;
+        box-shadow: var(--shadow);
+      }
+      @media (prefers-color-scheme: dark) { .board-frame { background: #4a3520; } }
+      .board {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        grid-template-rows: repeat(8, 1fr);
+        aspect-ratio: 1 / 1;
+        width: 100%;
+        border-radius: 4px;
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .sq {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        border: 0;
+        padding: 0;
+        margin: 0;
+        font-size: clamp(26px, 8.4vw, 52px);
+        line-height: 1;
+      }
+      .sq.light { background: var(--sq-light); }
+      .sq.dark  { background: var(--sq-dark); }
+      .sq.last::before {
+        content: ""; position: absolute; inset: 0;
+        background: var(--sq-last); opacity: 0.55;
+      }
+      .sq.selected::before {
+        content: ""; position: absolute; inset: 0;
+        background: var(--sq-select); opacity: 0.65;
+      }
+      .sq.incheck::before {
+        content: ""; position: absolute; inset: 0;
+        background: var(--sq-check); opacity: 0.7;
+      }
+      .sq.hintmark::before {
+        content: ""; position: absolute; inset: 0;
+        background: var(--sq-hint); opacity: 0.55;
+      }
+      /* Legal-move dot (quiet move) */
+      .sq.legal::after {
+        content: ""; position: absolute;
+        width: 30%; height: 30%; border-radius: 50%;
+        background: var(--dot);
+        z-index: 2;
+      }
+      /* Legal-move ring (capture) */
+      .sq.legalcap::after {
+        content: ""; position: absolute; inset: 4%;
+        border-radius: 50%;
+        border: calc(min(1vw, 5px) + 2px) solid var(--dot);
+        z-index: 2;
+      }
+      .sq .piece { position: relative; z-index: 3; pointer-events: none; }
+      /* Dragging: the square under the pointer lights up with an
+         inset ring (box-shadow, so it never clashes with the
+         ::before highlight layers), the picked-up piece's home
+         square shows it faded, and a floating copy of the piece
+         follows the pointer. */
+      .sq.drop-hover { box-shadow: inset 0 0 0 4px var(--sq-hint), inset 0 0 0 9px rgba(106, 165, 216, 0.35); }
+      .sq.drag-source .piece { opacity: 0.25; }
+      .board.dragging { cursor: grabbing; }
+      .board.dragging .sq { cursor: grabbing; }
+      .drag-piece {
+        position: fixed;
+        z-index: 100;
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        transform: translate(-50%, -50%) scale(1.12);
+        filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
+      }
+      .piece-w { color: #faf7f0; text-shadow: 0 1px 1px rgba(0,0,0,.65), 0 0 2px rgba(0,0,0,.6); }
+      .piece-b { color: #191713; text-shadow: 0 1px 1px rgba(255,255,255,.35); }
+      .coord {
+        position: absolute; z-index: 4;
+        font-size: clamp(8px, 1.8vw, 11px);
+        font-weight: 700; pointer-events: none;
+        font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+      }
+      .coord.file { right: 3px; bottom: 2px; }
+      .coord.rank { left: 3px; top: 2px; }
+      .sq.light .coord { color: var(--sq-dark); }
+      .sq.dark .coord { color: var(--sq-light); }
+
+      /* ---------- 2D / 3D view toggle ---------- */
+      .view-btn {
+        width: auto; min-width: 40px; padding: 0 10px;
+        font-size: 13px; font-weight: 800; letter-spacing: 0.03em;
+        font-family: inherit;
+      }
+      .view-btn[aria-pressed="true"] {
+        background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+      }
+      /* 3D: the frame supplies the perspective, the board tilts
+         back on it, squares gain a lit top edge and a shaded
+         bottom edge, and pieces stand taller with a real cast
+         shadow. The layout box itself never changes size, so
+         nothing else on the page moves when the view flips. */
+      .board-frame.view-3d {
+        perspective: 950px;
+        perspective-origin: 50% 28%;
+        padding-bottom: 20px;
+      }
+      .board.view-3d {
+        transform: rotateX(24deg);
+        transform-origin: 50% 50%;
+        box-shadow: 0 18px 18px rgba(20, 12, 4, 0.45), 0 7px 0 #4a2f18, 0 7px 10px rgba(20, 12, 4, 0.35);
+        transition: transform 0.35s ease;
+      }
+      .board.view-3d .sq.light { background: linear-gradient(160deg, #f8e5c2 0%, var(--sq-light) 55%, #e2c491 100%); }
+      .board.view-3d .sq.dark { background: linear-gradient(160deg, #c79a72 0%, var(--sq-dark) 55%, #966f47 100%); }
+      .board.view-3d .sq {
+        box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), inset 0 -3px 0 rgba(60, 35, 10, 0.22);
+      }
+      .board.view-3d .sq.drop-hover { box-shadow: inset 0 0 0 4px var(--sq-hint), inset 0 0 0 9px rgba(106, 165, 216, 0.35); }
+      .board.view-3d .sq .piece {
+        transform: translateY(-5px) scale(1.22);
+        filter: drop-shadow(0 7px 4px rgba(20, 12, 4, 0.5));
+      }
+      .board.view-3d .sq.drag-source .piece { opacity: 0.25; }
+      @media (max-width: 480px) {
+        .board.view-3d { transform: rotateX(19deg); }
+      }
+
+      /* ---------- Piece-name popup (hover / keyboard focus) ----------
+         One small floating label that names the piece under the
+         mouse — "White Knight", "Black King", 白方骑士… It follows
+         the pointer, flips below it near the top of the screen,
+         and never takes pointer events itself, so it can't get
+         in the way of clicks or drags. */
+      .piece-tooltip {
+        position: fixed;
+        left: 0; top: 0;
+        z-index: 120;
+        pointer-events: none;
+        background: var(--ink);
+        color: var(--bg);
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        padding: 6px 11px;
+        border-radius: 999px;
+        box-shadow: var(--shadow);
+        opacity: 0;
+        transform: translate(-50%, calc(-100% - 12px));
+        transition: opacity 0.12s ease;
+      }
+      .piece-tooltip.below { transform: translate(-50%, 16px); }
+      .piece-tooltip.show { opacity: 1; }
+
+      /* ---------- Status line under board ---------- */
+      .status-line { min-height: 22px; margin-top: 10px; text-align: center; }
+      .status { font-size: 14px; color: var(--ink-soft); margin: 0; }
+      .moves-details { margin-top: 10px; border: 1px solid var(--panel-border); background: var(--panel); border-radius: 12px; padding: 10px 12px; }
+      .moves-details summary { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); cursor: pointer; }
+      .moves { max-height: 200px; overflow-y: auto; font-variant-numeric: tabular-nums; font-size: 14px; margin-top: 8px; }
+      .moves table { width: 100%; border-collapse: collapse; }
+      .moves td { padding: 3px 6px; }
+      .moves td.num { color: var(--ink-soft); width: 34px; }
+      .moves tr.current td { background: var(--accent-soft); }
+      .moves .empty { color: var(--ink-soft); padding: 6px; font-size: 13px; }
+      /* ---------- Promotion chooser ---------- */
+      .overlay {
+        position: fixed; inset: 0;
+        background: rgba(10, 10, 10, 0.55);
+        display: none;
+        align-items: center; justify-content: center;
+        z-index: 50;
+        padding: 16px;
+      }
+      .overlay.open { display: flex; }
+      .promo-box {
+        background: var(--panel);
+        border-radius: 14px;
+        padding: 18px;
+        text-align: center;
+        box-shadow: var(--shadow);
+      }
+      .promo-box p { margin: 0 0 12px; font-weight: 700; font-size: 16px; }
+      .promo-choices { display: flex; gap: 8px; }
+      .promo-choices button {
+        font-size: 44px; line-height: 1;
+        width: 68px; height: 68px;
+        border-radius: 10px;
+        border: 1px solid var(--panel-border);
+        background: var(--bg);
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .promo-choices button:hover { border-color: var(--accent); }
+
+      /* ---------- Reset confirmation (same pattern as the
+         crossword game's Reset dialog) ---------- */
+      .icon-btn svg { width: 20px; height: 20px; display: block; }
+      .confirm-box {
+        background: var(--panel);
+        border-radius: 14px;
+        padding: 20px 22px;
+        text-align: center;
+        box-shadow: var(--shadow);
+        max-width: 340px;
+      }
+      .confirm-box h2 { margin: 0 0 8px; font-size: 19px; }
+      .confirm-box p { margin: 0 0 16px; font-size: 14.5px; color: var(--ink-soft); line-height: 1.45; }
+      .confirm-actions { display: flex; gap: 10px; justify-content: center; }
+      .confirm-btn {
+        border: 1px solid var(--panel-border);
+        background: var(--bg);
+        color: var(--ink);
+        border-radius: 10px;
+        padding: 9px 26px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        min-height: 40px;
+      }
+      .confirm-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+      .confirm-btn:active { transform: translateY(1px); }
+
+      /* ---------- Game-over banner ---------- */
+      .banner {
+        display: none;
+        border: 1px solid var(--gold);
+        background: var(--accent-soft);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        font-size: 15px;
+      }
+      .banner.show { display: block; }
+      .banner strong { font-size: 17px; }
+
+      @media (max-width: 480px) {
+        h1 { font-size: 28px; }
+        .game-stats { gap: 10px; font-size: 13px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+      }
+    
+
+      /* Moved here from an inline style on #statusSub in the
+         original single-file game, so the markup stays style-free. */
+      #statusSub { margin: 0 0 10px; min-height: 18px; }
+
+      /* Sound button: two sprite icons in one button, only one
+         ever visible. main.js flips the button's sound-on /
+         sound-off class; the stylesheet hides the other icon. */
+      .sound-off .icon-sound-on { display: none; }
+      .sound-on .icon-sound-off { display: none; }

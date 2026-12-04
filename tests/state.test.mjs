@@ -1,0 +1,323 @@
+// Chess — state + view tests with a minimal DOM stub.
+//
+// The engine tests prove the rules; these prove the game shell around
+// them: the real ChessGame state owner driving the real view renderer,
+// including the paths a live browser game cannot script — a checkmate
+// (the computer's replies are not scriptable, so Fool's mate is played
+// here move by move) and a promotion chooser. No dependencies:
+// node:test + node:assert/strict, run with `node --test state.test.mjs`.
+//
+// The stub below is deliberately tiny: it implements only the DOM
+// surface view.js touches (elements, classList, dataset, textContent,
+// children, createElement, getElementById/querySelector). It is a test
+// fixture, not a browser — the Playwright harness covers the real one.
+import test from "node:test";
+import assert from "node:assert/strict";
+
+function makeClassList() {
+  const set = new Set();
+  return {
+    add: (c) => set.add(c),
+    remove: (c) => set.delete(c),
+    toggle: (c, force) => {
+      if (force === undefined) {
+        if (set.has(c)) set.delete(c);
+        else set.add(c);
+      } else if (force) set.add(c);
+      else set.delete(c);
+    },
+    contains: (c) => set.has(c),
+    _set: set,
+  };
+}
+
+function makeEl(tag) {
+  const el = {
+    tagName: (tag || "div").toUpperCase(),
+    children: [],
+    dataset: {},
+    style: { setProperty() {} },
+    classList: makeClassList(),
+    disabled: false,
+    scrollTop: 0,
+    scrollHeight: 0,
+    _attrs: new Map(),
+    _listeners: {},
+    appendChild(c) {
+      this.children.push(c);
+      return c;
+    },
+    setAttribute(k, v) {
+      this._attrs.set(k, String(v));
+    },
+    getAttribute(k) {
+      return this._attrs.has(k) ? this._attrs.get(k) : null;
+    },
+    addEventListener(type, fn) {
+      (this._listeners[type] ||= []).push(fn);
+    },
+    removeEventListener() {},
+    querySelectorAll() {
+      return [];
+    },
+    querySelector() {
+      return null;
+    },
+    closest(sel) {
+      return sel === "[data-promo]" && this.dataset.promo ? this : null;
+    },
+    contains() {
+      return true;
+    },
+    getBoundingClientRect() {
+      return { width: 400, height: 400, left: 0, top: 0 };
+    },
+  };
+  let text = "";
+  Object.defineProperty(el, "textContent", {
+    get() {
+      // Like the real DOM, textContent aggregates the children's
+      // text (the banner renders its message inside a <strong>).
+      return text + el.children.map((c) => c.textContent || "").join("");
+    },
+    // Like the real DOM, assigning textContent replaces all children.
+    set(v) {
+      text = String(v);
+      if (v === "") this.children.length = 0;
+    },
+  });
+  Object.defineProperty(el, "className", {
+    get() {
+      return [...el.classList._set].join(" ");
+    },
+    set(v) {
+      el.classList._set.clear();
+      String(v)
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => el.classList._set.add(c));
+    },
+  });
+  return el;
+}
+
+// The stub document is reset per test: every freshGame gets its own
+// elements. (Sharing one document across games let an earlier game's
+// timers re-render a later game's status — a stub artefact, not a
+// game bug, but it made the hint test read another game's status.)
+let byId = new Map();
+let singles = { ".board-frame": makeEl("div"), ".levels": makeEl("div") };
+function resetDocument() {
+  byId = new Map();
+  singles = { ".board-frame": makeEl("div"), ".levels": makeEl("div") };
+}
+globalThis.window = {
+  innerWidth: 800,
+  localStorage: { getItem: () => null, setItem() {} },
+};
+globalThis.document = {
+  getElementById: (id) => {
+    if (!byId.has(id)) byId.set(id, makeEl());
+    return byId.get(id);
+  },
+  querySelector: (sel) => singles[sel] || null,
+  querySelectorAll: () => [],
+  createElement: (tag) => makeEl(tag),
+  documentElement: makeEl("html"),
+  addEventListener() {},
+};
+
+const { ChessGame } = await import("../js/state.js");
+const view = await import("../js/view.js");
+const { legalMoves } = await import("../js/engine.js");
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// A fresh game + view, wired the way main.js wires them (minus the
+// drag controller and the sound player, which need a real pointer
+// and real audio hardware).
+function freshGame() {
+  resetDocument();
+  const game = new ChessGame(null);
+  const els = view.collectElements();
+  view.buildBoard(els, {});
+  game.subscribe((_g, kind) => {
+    if (kind === "clock") {
+      view.renderClocks(game, els);
+      return;
+    }
+    view.render(game, els);
+    view.refreshUndoBtn(game, els);
+    if (game.pendingPromo) view.openPromo(els, game.pendingPromo, (m) => game.choosePromo(m));
+    else view.closePromo(els);
+  });
+  game.newGame();
+  return { game, els };
+}
+
+function countPieces(els) {
+  let pieces = 0;
+  let coords = 0;
+  for (const cell of els.board.children) {
+    for (const ch of cell.children) {
+      if (ch.className.startsWith("piece ")) pieces++;
+      if (ch.className.startsWith("coord ")) coords++;
+    }
+  }
+  return { pieces, coords };
+}
+
+// Play a fully-specified move through the game's own action, for
+// either colour (used for the scripted Black replies the computer
+// would otherwise choose itself).
+function play(game, from, to, promo) {
+  const m = legalMoves(game.engineState, game.engineState.turn).find(
+    (x) => x.from === from && x.to === to && (!promo || x.promo === promo),
+  );
+  assert.ok(m, `move ${from}->${to} must be legal`);
+  game.playMove(m);
+}
+
+test("new game renders 64 squares, 32 pieces and 16 coordinates", () => {
+  const { game, els } = freshGame();
+  assert.equal(els.board.children.length, 64);
+  assert.deepEqual(countPieces(els), { pieces: 32, coords: 16 });
+  assert.equal(game.engineState.turn, "w");
+  assert.equal(els.status.textContent, "Your turn");
+});
+
+test("selecting a knight shows its legal targets; e4 plays and the computer replies", async () => {
+  const { game, els } = freshGame();
+  game.selectSquare(57); // b1 knight
+  assert.deepEqual(
+    [...game.selectedMoves.map((m) => m.to)].sort((a, b) => a - b),
+    [40, 42], // a3, c3 — the knight jumps the b2 pawn; d2 is occupied
+  );
+  game.selectSquare(52); // e2 pawn
+  game.tryMoveSelectedTo(36); // e4
+  // The computer answers after its thinking pause (350 + 30 ms).
+  await sleep(900);
+  assert.equal(game.engineState.sanList.length, 2);
+  assert.match(game.engineState.sanList[0], /e4/);
+  assert.equal(game.engineState.turn, "w");
+  assert.equal(els.status.textContent, "Your turn");
+});
+
+test("Fool's mate: f3 e5 g4 Qh4# ends the game with the computer winning", () => {
+  const { game, els } = freshGame();
+  play(game, 53, 45); // f3
+  play(game, 12, 28); // e5
+  play(game, 54, 38); // g4
+  play(game, 3, 39); // Qh4#
+  assert.equal(game.over, true);
+  assert.equal(game.resultInfo.reason, "checkmate");
+  assert.match(els.banner.textContent, /computer wins/);
+  assert.match(els.status.textContent, /computer wins/);
+  assert.ok(els.banner.classList.contains("show"));
+});
+
+test("undo after checkmate reopens the game", () => {
+  const { game, els } = freshGame();
+  play(game, 53, 45);
+  play(game, 12, 28);
+  play(game, 54, 38);
+  play(game, 3, 39);
+  assert.equal(game.over, true);
+  game.undoRound();
+  assert.equal(game.over, false);
+  assert.equal(game.engineState.turn, "w");
+  assert.equal(els.banner.classList.contains("show"), false);
+});
+
+test("3D toggle tilts the board and the button reads 2D, then back", () => {
+  const { game, els } = freshGame();
+  assert.equal(els.board.classList.contains("view-3d"), false);
+  game.toggleView();
+  assert.equal(els.board.classList.contains("view-3d"), true);
+  assert.equal(els.viewBtn.textContent, "2D");
+  game.toggleView();
+  assert.equal(els.board.classList.contains("view-3d"), false);
+  assert.equal(els.viewBtn.textContent, "3D");
+});
+
+test("flip swaps which square is displayed first", () => {
+  const { game, els } = freshGame();
+  const before = els.board.children[0].getAttribute("aria-label");
+  game.toggleFlip();
+  const after = els.board.children[0].getAttribute("aria-label");
+  assert.notEqual(after, before);
+  // A 180° flip puts h1 (not h8) at the top-left: a8 goes to the
+  // bottom-right, so the opposite corner takes its place.
+  assert.match(after, /h1/);
+});
+
+test("language switch translates status and piece names", () => {
+  const { game, els } = freshGame();
+  game.setLanguage("zh");
+  view.applyLang(game, els);
+  view.refreshStatusText(game, els);
+  assert.match(els.status.textContent, /轮到你走棋/);
+  const knightCell = els.board.children.find((c) => c.getAttribute("aria-label")?.includes("b1"));
+  assert.match(knightCell.getAttribute("aria-label"), /骑士/);
+  game.setLanguage("en");
+  view.applyLang(game, els);
+  view.refreshStatusText(game, els);
+  assert.equal(els.status.textContent, "Your turn");
+});
+
+test("hint highlights a White move and says so in words", async () => {
+  const { game, els } = freshGame();
+  game.requestHint();
+  await sleep(700); // hint delay (30 ms) + depth-3 search
+  assert.ok(game.hintMove);
+  const piece = game.engineState.board[game.hintMove.from];
+  assert.ok(piece && piece[0] === "w", "hint must point at a White piece");
+  assert.match(els.statusSub.textContent, /Hint/);
+});
+
+test("reset asks first; No leaves the game, Yes restarts it", () => {
+  const { game, els } = freshGame();
+  play(game, 52, 36); // e4
+  assert.equal(game.engineState.sanList.length, 1);
+  game.openResetConfirm();
+  assert.equal(game.resetConfirmOpen, true);
+  assert.ok(els.resetOverlay.classList.contains("open"));
+  game.closeResetConfirm();
+  assert.equal(game.engineState.sanList.length, 1); // untouched
+  game.openResetConfirm();
+  game.confirmReset();
+  assert.equal(game.engineState.sanList.length, 0);
+  assert.equal(game.engineState.turn, "w");
+});
+
+test("promotion opens the chooser and the chosen piece lands", async () => {
+  const { game, els } = freshGame();
+  // A deterministic a-file sprint to the last rank. Black's replies
+  // are chosen by the test, not the computer, so the line is fixed:
+  // 1. a4 b5 2. axb5 Nc6 3. b6 Nf6 4. b7 a6 5. b8=Q. The b8 knight
+  // left on move 2 (Nc6), so b8 is empty for the promotion.
+  play(game, 48, 32); // a4
+  play(game, 9, 25); // b5
+  play(game, 32, 25); // axb5
+  play(game, 1, 18); // Nc6
+  play(game, 25, 17); // b6
+  play(game, 6, 21); // Nf6
+  play(game, 17, 9); // b7
+  play(game, 8, 16); // a6
+  // The b7 push scheduled a computer reply; let its timer fire and
+  // clear (the stale-timer guard drops it, since Black has already
+  // moved) before tapping the pawn — a tap while the computer is
+  // still "thinking" is correctly blocked.
+  await sleep(600);
+  // Tapping the pawn then its target opens the chooser, not a move.
+  game.selectSquare(9); // b7 pawn
+  assert.equal(game.tryMoveSelectedTo(1), true); // b8
+  assert.ok(game.pendingPromo, "chooser must be open");
+  assert.equal(game.pendingPromo.length, 4);
+  assert.ok(els.promoOverlay.classList.contains("open"));
+  const queen = game.pendingPromo.find((m) => m.promo === "Q");
+  game.choosePromo(queen);
+  assert.equal(game.engineState.board[1], "wQ");
+  assert.match(game.engineState.sanList.at(-1), /b8=Q/);
+  assert.equal(game.pendingPromo, null);
+});
