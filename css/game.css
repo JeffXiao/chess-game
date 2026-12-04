@@ -128,8 +128,6 @@
       .icon-btn:disabled { opacity: 0.4; cursor: default; }
       .icon-btn:active:not(:disabled) { transform: translateY(1px); }
 
-      .subtitle { color: var(--ink-soft); margin: 0 0 14px; font-size: 14px; }
-
       /* ---------- Game top bar: status left, icon actions right ---------- */
       .game-bar {
         display: flex; align-items: center; justify-content: space-between;

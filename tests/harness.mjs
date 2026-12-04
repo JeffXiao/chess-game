@@ -157,6 +157,21 @@ await check("no 3D view button: board stays flat 2D", async () => {
   assert.equal(await page.locator(".board-frame.view-3d").count(), 0);
 });
 
+await check("no intro line under the title, in either language", async () => {
+  // The intro line was removed (Dec 4, 2026) — the paragraph must be
+  // gone and the language switch must not bring it back.
+  assert.equal(await page.locator(".subtitle").count(), 0);
+  const body = await page.textContent("body");
+  assert.ok(!body.includes("You play White against the computer"));
+  await page.click("#langBtn");
+  await page.click('#langMenu button[data-lang="zh"]');
+  assert.equal(await page.locator(".subtitle").count(), 0);
+  assert.ok(!(await page.textContent("body")).includes("你执白棋对战电脑"));
+  await page.click("#langBtn");
+  await page.click('#langMenu button[data-lang="en"]');
+  assert.equal(await page.locator(".subtitle").count(), 0);
+});
+
 await check("flip board swaps the displayed orientation", async () => {
   const before = await page.locator(".sq").first().getAttribute("aria-label");
   await page.click("#flipBtn");

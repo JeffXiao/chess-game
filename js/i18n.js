@@ -10,7 +10,7 @@
 
 export const I18N = {
   en: {
-    title: "Chess", subtitle: "You play White against the computer. Same board at every level — only the computer's thinking changes.",
+    title: "Chess",
     easy: "Easy", easyDesc: "Thinks 1 move ahead", medium: "Medium", mediumDesc: "Thinks 2 moves ahead",
     hard: "Hard", hardDesc: "Thinks 3 moves ahead", expert: "Expert", expertDesc: "Thinks 4 moves ahead",
     computer: "Computer", you: "You", thinking: "· thinking…",
@@ -31,7 +31,7 @@ export const I18N = {
     yes: "Yes", no: "No"
   },
   zh: {
-    title: "国际象棋", subtitle: "你执白棋对战电脑。每个级别棋盘相同 — 只是电脑思考的深度不同。",
+    title: "国际象棋",
     easy: "简单", easyDesc: "向前想 1 步", medium: "中等", mediumDesc: "向前想 2 步",
     hard: "困难", hardDesc: "向前想 3 步", expert: "专家", expertDesc: "向前想 4 步",
     computer: "电脑", you: "你", thinking: "· 思考中…",
