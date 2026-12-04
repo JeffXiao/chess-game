@@ -24,6 +24,12 @@
         --sq-hint: #6aa5d8;
         --dot: rgba(38, 34, 27, 0.28);
         --shadow: 0 10px 30px rgba(38, 34, 27, 0.16);
+        /* Captured-pieces panels: dark wood-brown so the piece
+           glyphs read — white pieces on the pale panel were
+           nearly invisible (Dec 4, 2026). Cream text on top. */
+        --captured-bg: #54432e;
+        --captured-border: #3a2e1f;
+        --captured-cream: #f2e7cf;
       }
       @media (prefers-color-scheme: dark) {
         :root {
@@ -39,6 +45,10 @@
           --gold: #d9ab3c;
           --dot: rgba(20, 18, 12, 0.35);
           --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+          /* Dark mode keeps the panels dark wood-brown, just a
+             shade deeper than in light mode. */
+          --captured-bg: #3a2e1f;
+          --captured-border: #241b10;
         }
       }
 
@@ -189,11 +199,15 @@
          computer's row above the Computer bar, your row below the
          You bar. Each row has a label, the captured glyphs
          (strongest first) and the material lead. The "None yet"
-         placeholder fills a row until its first capture. */
+         placeholder fills a row until its first capture.
+         Dark wood-brown background (Dec 4, 2026): the pale panel
+         made the white captured pieces nearly invisible — on the
+         dark ground both colours read, with cream labels, "None
+         yet" text and material scores. */
       .captured-panel {
         margin-top: 10px;
-        border: 1px solid var(--panel-border);
-        background: var(--panel);
+        border: 1px solid var(--captured-border);
+        background: var(--captured-bg);
         border-radius: 12px;
         padding: 10px 12px;
         display: flex;
@@ -209,11 +223,16 @@
         gap: 10px;
         min-height: 28px;
       }
-      .captured-label { font-size: 13px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
+      .captured-label { font-size: 13px; font-weight: 700; color: var(--captured-cream); white-space: nowrap; }
       .captured-panel .captured { flex: 1; font-size: 20px; line-height: 1; letter-spacing: 1px; min-height: 24px; }
       .captured-panel .captured .cap-w { color: #fafafa; text-shadow: 0 0 3px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.5); }
-      .captured-panel .captured .cap-b { color: #1c1a17; text-shadow: 0 0 3px rgba(255,255,255,.35); }
-      .captured-none { font-size: 13px; color: var(--ink-soft); }
+      /* Black glyphs need a pale halo to stand out against the
+         dark panel ground — without it they sink into the brown. */
+      .captured-panel .captured .cap-b { color: #1c1a17; text-shadow: 0 0 4px rgba(255,244,220,.95), 0 0 10px rgba(255,244,220,.55), 0 1px 2px rgba(0,0,0,.4); }
+      .captured-none { font-size: 13px; color: var(--captured-cream); }
+      /* The material lead (+n) sits inside the dark panel too,
+         so it takes the cream text like the label does. */
+      .captured-panel .material-diff { color: var(--captured-cream); }
       .hidden { display: none; }
       .clock {
         font-variant-numeric: tabular-nums;
