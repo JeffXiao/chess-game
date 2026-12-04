@@ -218,16 +218,17 @@ await check("captured panel replaces the MOVES tile, in both languages", async (
   });
   assert.ok(layout.blackTop < layout.barBlackTop, "computer row above its bar");
   assert.ok(layout.whiteTop > layout.barWhiteTop, "your row below your bar");
-  // Both captured panels share the dark wood-brown ground (Dec 4,
-  // 2026): #54432e in light mode, so the white pieces read. Check
-  // the computed background of each panel, not just one of them.
+  // Both captured panels share the light tan-brown ground (Dec 4,
+  // 2026): #cfa873 in light mode, so the white pieces read. (The
+  // first try, dark wood-brown #54432e, was too dark.) Check the
+  // computed background of each panel, not just one of them.
   const panelBgs = await page.evaluate(() =>
     [...document.querySelectorAll(".captured-panel")].map(
       (el) => getComputedStyle(el).backgroundColor,
     ),
   );
   assert.equal(panelBgs.length, 2);
-  for (const bg of panelBgs) assert.equal(bg, "rgb(84, 67, 46)");
+  for (const bg of panelBgs) assert.equal(bg, "rgb(207, 168, 115)");
   await page.click("#langBtn");
   await page.click('#langMenu button[data-lang="zh"]');
   assert.ok(!(await page.textContent("body")).includes("棋谱"));

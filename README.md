@@ -117,12 +117,14 @@ tests prove the mate itself (Fool's mate and Scholar's mate).
   computer's row above the Computer bar, yours below the You bar.
   Element ids, i18n keys and render wiring are unchanged; only the
   markup order and one spacing class (`captured-above`) moved.
-- **Captured panels have a dark wood-brown ground (Dec 4, 2026).**
+- **Captured panels have a light tan-brown ground (Dec 4, 2026).**
   Jeff could barely see the white pieces on the pale panel, so both
-  panels now use `#54432e` in light mode (`#3a2e1f` in dark mode),
-  with cream labels, "None yet" text and material scores, and a
-  pale halo on the black captured glyphs so they read on the dark
-  ground. CSS only — no markup or game logic changed.
+  panels now use `#cfa873` in light mode (`#bd9663` in dark mode),
+  with dark-brown labels, "None yet" text and material scores; the
+  white glyphs keep their dark outline shadow and the black glyphs
+  get only a faint pale shadow. The first try, dark wood-brown
+  `#54432e`, was too dark — that version was never pushed. CSS
+  only — no markup or game logic changed.
 - **Clock ticks notify as `"clock"`.** A full render every second
   would dismiss the piece-name tooltip; ticks refresh the clock
   readouts only.
