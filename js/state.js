@@ -153,8 +153,8 @@ export class ChessGame {
 
   // ---------- Starting over ----------
   // Yes restarts from the starting position at the same level —
-  // newGame() keeps the level and clears the move list, captured
-  // pieces, clocks and hints.
+  // newGame() keeps the level and clears the captured pieces,
+  // clocks and hints.
   newGame() {
     // A restart drops any computer reply still waiting: it belongs
     // to the old position, and its timer firing later would play a
@@ -183,7 +183,6 @@ export class ChessGame {
     makeMove(st, m);
     const key = positionKey(st);
     st.posCounts[key] = (st.posCounts[key] || 0) + 1;
-    st.sanList.push(san);
     this.lastMove = { from: m.from, to: m.to };
     this.selected = -1; this.selectedMoves = []; this.hintMove = null;
     this.hintSan = null; this.hintFromTo = null;
@@ -355,7 +354,6 @@ export class ChessGame {
       } else {
         unmakeMove(st);
       }
-      st.sanList.pop();
     }
     this.over = false;
     this.resultInfo = null;

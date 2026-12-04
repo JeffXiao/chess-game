@@ -15,10 +15,12 @@ export const I18N = {
     hard: "Hard", hardDesc: "Thinks 3 moves ahead", expert: "Expert", expertDesc: "Thinks 4 moves ahead",
     computer: "Computer", you: "You", thinking: "· thinking…",
     timeLabel: "Time", hintsLabel: "Hints",
-    newGame: "New game", undo: "Undo", hint: "Hint", flip: "Flip board", moves: "Moves",
+    newGame: "New game", undo: "Undo", hint: "Hint", flip: "Flip board",
+    capturedByYou: "Captured by you", capturedByComputer: "Captured by computer",
+    noneYet: "None yet",
     promoteTo: "Promote to",
     yourTurn: "Your turn", yourTurnCheck: "Your turn — you are in check!",
-    computerTurn: "Computer is thinking…", noMovesYet: "No moves yet",
+    computerTurn: "Computer is thinking…",
     youWin: "Checkmate — you win!", computerWins: "Checkmate — the computer wins",
     drawStalemate: "Stalemate — it's a draw", drawFifty: "Draw — fifty moves without a capture or pawn move",
     drawMaterial: "Draw — neither side can checkmate", drawRepetition: "Draw — the same position three times",
@@ -27,7 +29,7 @@ export const I18N = {
     gameStarted: "New game. You are White — good luck!",
     undone: "Took back the last round of moves.",
     resetTitle: "Reset this game?",
-    resetText: "Resetting restarts from the starting position at the same level, and the moves, captured pieces and clocks start over.",
+    resetText: "Resetting restarts from the starting position at the same level, and the captured pieces and clocks start over.",
     yes: "Yes", no: "No"
   },
   zh: {
@@ -36,10 +38,12 @@ export const I18N = {
     hard: "困难", hardDesc: "向前想 3 步", expert: "专家", expertDesc: "向前想 4 步",
     computer: "电脑", you: "你", thinking: "· 思考中…",
     timeLabel: "时间", hintsLabel: "提示",
-    newGame: "新对局", undo: "悔棋", hint: "提示", flip: "翻转棋盘", moves: "棋谱",
+    newGame: "新对局", undo: "悔棋", hint: "提示", flip: "翻转棋盘",
+    capturedByYou: "你吃掉的棋子", capturedByComputer: "电脑吃掉的棋子",
+    noneYet: "还没有",
     promoteTo: "升变为",
     yourTurn: "轮到你走棋", yourTurnCheck: "轮到你走棋 — 你被将军了!",
-    computerTurn: "电脑思考中…", noMovesYet: "还没有棋步",
+    computerTurn: "电脑思考中…",
     youWin: "将死 — 你赢了!", computerWins: "将死 — 电脑赢了",
     drawStalemate: "逼和 — 和棋", drawFifty: "和棋 — 五十步内无吃子也无兵移动",
     drawMaterial: "和棋 — 双方都无法将死对方", drawRepetition: "和棋 — 同一局面出现三次",
@@ -48,7 +52,7 @@ export const I18N = {
     gameStarted: "新对局开始。你执白棋 — 祝你好运!",
     undone: "已悔掉上一轮棋。",
     resetTitle: "重新开始这局?",
-    resetText: "重置会以相同级别从起始局面重新开始,棋谱、吃掉的棋子和时钟都会重新开始。",
+    resetText: "重置会以相同级别从起始局面重新开始,吃掉的棋子和时钟都会重新开始。",
     yes: "是", no: "否"
   }
 };

@@ -10,8 +10,8 @@ every level — only the computer's thinking changes:
 
 Full rules: castling, en passant, promotion (with a piece chooser),
 check, checkmate, stalemate, threefold repetition, the fifty-move rule
-and insufficient-material draws. Also: per-side clocks, move list in
-algebraic notation, captured pieces, New game, Undo (a full round),
+and insufficient-material draws. Also: per-side clocks, a captured-pieces
+panel for both sides (with material lead), New game, Undo (a full round),
 Hint (your next best move as White — never the computer's), Flip board,
 Reset with an in-page confirmation, a globe menu for English / 中文
 (remembered across visits), drag-and-drop and click-to-move, piece-name

@@ -42,9 +42,11 @@ function customState(pieces, turn = "w",
   return st;
 }
 
-// Play a legal move by square names, maintaining posCounts/sanList
+// Play a legal move by square names, maintaining posCounts
 // exactly the way the state layer does (makeMove itself does not
-// touch them). Returns {move, san}.
+// touch it). Returns {move, san}. There is no move-history list:
+// the move list was removed (Dec 4, 2026) and is not kept
+// anywhere, hidden or otherwise.
 function play(st, from, to, promo = null) {
   const m = legalMoves(st, st.turn).find(
     (x) => x.from === sq(from) && x.to === sq(to) && (x.promo || null) === (promo || null));
@@ -53,7 +55,6 @@ function play(st, from, to, promo = null) {
   makeMove(st, m);
   const key = positionKey(st);
   st.posCounts[key] = (st.posCounts[key] || 0) + 1;
-  st.sanList.push(san);
   return { move: m, san };
 }
 
@@ -103,7 +104,7 @@ test("initialState: standard setup, White to move, all castling rights", () => {
   assert.equal(st.halfmove, 0);
   assert.deepEqual(st.history, []);
   assert.deepEqual(st.posCounts, {});
-  assert.deepEqual(st.sanList, []);
+  assert.equal(st.sanList, undefined, "no move-history list is kept");
   assert.equal(st.board[sq("e1")], "wK");
   assert.equal(st.board[sq("e8")], "bK");
   assert.equal(st.board[sq("a1")], "wR");

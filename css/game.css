@@ -172,7 +172,7 @@
         box-shadow: 0 1px 6px rgba(0,0,0,0.12);
       }
 
-      /* ---------- Player bars (name, clock, captured pieces) ---------- */
+      /* ---------- Player bars (name, clock) ---------- */
       .player-bar {
         display: flex;
         align-items: center;
@@ -181,10 +181,36 @@
         min-height: 40px;
       }
       .player-bar .who { font-weight: 700; font-size: 15px; white-space: nowrap; }
-      .player-bar .captured { flex: 1; font-size: 20px; line-height: 1; letter-spacing: 1px; min-height: 24px; }
-      .player-bar .captured .cap-w { color: #fafafa; text-shadow: 0 0 3px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.5); }
-      .player-bar .captured .cap-b { color: #1c1a17; text-shadow: 0 0 3px rgba(255,255,255,.35); }
+      .player-bar .clock { margin-left: auto; }
       .material-diff { font-size: 13px; color: var(--ink-soft); font-weight: 700; }
+
+      /* ---------- Captured-pieces panel ----------
+         One place for both sides' captures: a row per side with a
+         label, the captured glyphs (strongest first) and the
+         material lead. The "None yet" placeholder fills a row
+         until its first capture. */
+      .captured-panel {
+        margin-top: 10px;
+        border: 1px solid var(--panel-border);
+        background: var(--panel);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .captured-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 28px;
+      }
+      .captured-label { font-size: 13px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
+      .captured-panel .captured { flex: 1; font-size: 20px; line-height: 1; letter-spacing: 1px; min-height: 24px; }
+      .captured-panel .captured .cap-w { color: #fafafa; text-shadow: 0 0 3px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.5); }
+      .captured-panel .captured .cap-b { color: #1c1a17; text-shadow: 0 0 3px rgba(255,255,255,.35); }
+      .captured-none { font-size: 13px; color: var(--ink-soft); }
+      .hidden { display: none; }
       .clock {
         font-variant-numeric: tabular-nums;
         font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -329,14 +355,6 @@
       /* ---------- Status line under board ---------- */
       .status-line { min-height: 22px; margin-top: 10px; text-align: center; }
       .status { font-size: 14px; color: var(--ink-soft); margin: 0; }
-      .moves-details { margin-top: 10px; border: 1px solid var(--panel-border); background: var(--panel); border-radius: 12px; padding: 10px 12px; }
-      .moves-details summary { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); cursor: pointer; }
-      .moves { max-height: 200px; overflow-y: auto; font-variant-numeric: tabular-nums; font-size: 14px; margin-top: 8px; }
-      .moves table { width: 100%; border-collapse: collapse; }
-      .moves td { padding: 3px 6px; }
-      .moves td.num { color: var(--ink-soft); width: 34px; }
-      .moves tr.current td { background: var(--accent-soft); }
-      .moves .empty { color: var(--ink-soft); padding: 6px; font-size: 13px; }
       /* ---------- Promotion chooser ---------- */
       .overlay {
         position: fixed; inset: 0;

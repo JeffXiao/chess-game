@@ -197,8 +197,8 @@ test("selecting a knight shows its legal targets; e4 plays and the computer repl
   game.tryMoveSelectedTo(36); // e4
   // The computer answers after its thinking pause (350 + 30 ms).
   await sleep(900);
-  assert.equal(game.engineState.sanList.length, 2);
-  assert.match(game.engineState.sanList[0], /e4/);
+  assert.equal(game.engineState.history.length, 2); // e4 + reply
+  assert.equal(game.engineState.board[36], "wP"); // pawn landed on e4
   assert.equal(game.engineState.turn, "w");
   assert.equal(els.status.textContent, "Your turn");
 });
@@ -279,15 +279,15 @@ test("hint highlights a White move and says so in words", async () => {
 test("reset asks first; No leaves the game, Yes restarts it", () => {
   const { game, els } = freshGame();
   play(game, 52, 36); // e4
-  assert.equal(game.engineState.sanList.length, 1);
+  assert.equal(game.engineState.history.length, 1);
   game.openResetConfirm();
   assert.equal(game.resetConfirmOpen, true);
   assert.ok(els.resetOverlay.classList.contains("open"));
   game.closeResetConfirm();
-  assert.equal(game.engineState.sanList.length, 1); // untouched
+  assert.equal(game.engineState.history.length, 1); // untouched
   game.openResetConfirm();
   game.confirmReset();
-  assert.equal(game.engineState.sanList.length, 0);
+  assert.equal(game.engineState.history.length, 0);
   assert.equal(game.engineState.turn, "w");
 });
 
@@ -319,6 +319,58 @@ test("promotion opens the chooser and the chosen piece lands", async () => {
   const queen = game.pendingPromo.find((m) => m.promo === "Q");
   game.choosePromo(queen);
   assert.equal(game.engineState.board[1], "wQ");
-  assert.match(game.engineState.sanList.at(-1), /b8=Q/);
+  assert.equal(game.engineState.history.length, 9); // 8 plies + b8=Q
   assert.equal(game.pendingPromo, null);
+});
+
+// The MOVES tile was removed (Dec 4, 2026) and replaced with a
+// captured-pieces panel: two rows, "Captured by you" (black pieces
+// White has taken) and "Captured by computer" (white pieces Black
+// has taken), each with its material lead and a "None yet"
+// placeholder until its first capture. The move history is not
+// kept anywhere — no move list element, no sanList in the state.
+test("captured panel: both sides' captures, lead, undo and new game clear it", () => {
+  const { game, els } = freshGame();
+  // No move list anywhere, and both rows start on their placeholder.
+  assert.equal(els.moves, undefined);
+  assert.equal(game.engineState.sanList, undefined);
+  assert.equal(els.noneWhite.classList.contains("hidden"), false);
+  assert.equal(els.noneBlack.classList.contains("hidden"), false);
+  assert.equal(els.capturedByWhite.textContent, "");
+  assert.equal(els.capturedByBlack.textContent, "");
+  // 1. e4 d5 2. exd5 Qxd5: each side takes a pawn (the line is
+  // played move by move through playMove, so no computer reply
+  // interferes — the pending timers are synchronous here and
+  // undo/newGame cancel them).
+  play(game, 52, 36); // e4
+  play(game, 11, 27); // d5
+  play(game, 36, 27); // exd5 — White takes the pawn
+  assert.equal(els.capturedByWhite.textContent, "♟");
+  assert.equal(els.diffWhite.textContent, "+1");
+  assert.equal(els.noneWhite.classList.contains("hidden"), true);
+  assert.equal(els.noneBlack.classList.contains("hidden"), false);
+  play(game, 3, 27); // Qxd5 — Black takes the pawn back
+  assert.equal(els.capturedByBlack.textContent, "♟");
+  assert.equal(els.noneBlack.classList.contains("hidden"), true);
+  // Material is level again (a pawn each), so neither side leads.
+  assert.equal(els.diffWhite.textContent, "");
+  assert.equal(els.diffBlack.textContent, "");
+  // Undo takes back the full round (Qxd5 + exd5): both trays empty
+  // again and both placeholders back.
+  game.undoRound();
+  assert.equal(els.capturedByWhite.textContent, "");
+  assert.equal(els.capturedByBlack.textContent, "");
+  assert.equal(els.noneWhite.classList.contains("hidden"), false);
+  assert.equal(els.noneBlack.classList.contains("hidden"), false);
+  // And a fresh game clears the panel too. (Undo left the game at
+  // 1. e4 d5, so the capture is replayed from there, not from the
+  // start — e2 is already empty.)
+  play(game, 36, 27); // exd5 again
+  assert.equal(els.capturedByWhite.textContent, "♟");
+  game.newGame();
+  assert.equal(els.capturedByWhite.textContent, "");
+  assert.equal(els.capturedByBlack.textContent, "");
+  assert.equal(els.diffWhite.textContent, "");
+  assert.equal(els.noneWhite.classList.contains("hidden"), false);
+  assert.equal(els.noneBlack.classList.contains("hidden"), false);
 });

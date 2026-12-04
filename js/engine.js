@@ -17,15 +17,16 @@
 
    Game state:
      { board[64], turn, castling {K,Q,k,q}, ep, halfmove,
-       history[], posCounts{}, sanList[] }
+       history[], posCounts{} }
      - `ep` is the square behind a pawn that just pushed two, or -1.
      - `halfmove` counts plies since the last pawn move or capture
        (the fifty-move rule). `posCounts` maps a position key to how
        many times it has been seen (threefold repetition); it is
        maintained by the caller (the state layer increments it after
        each played move and decrements it on undo) — the engine only
-       reads it in gameResult(). `sanList` likewise belongs to the
-       caller; the engine never writes to either.
+       reads it in gameResult(). There is deliberately no move
+       history list in the state: the move list was removed
+       (Dec 4, 2026) and is not kept anywhere, hidden or otherwise.
 
    The search is negamax with alpha-beta pruning, move ordering
    (captures first, scored MVV-LVA) and a short quiescence search
@@ -86,8 +87,7 @@ export function initialState() {
     ep: -1,               // square behind a pawn that just pushed two, or -1
     halfmove: 0,          // plies since last pawn move or capture (50-move rule)
     history: [],          // undo stack: one entry per played move
-    posCounts: {},        // position key -> times seen (threefold repetition)
-    sanList: []           // SAN strings, one per played half-move
+    posCounts: {}         // position key -> times seen (threefold repetition)
   };
 }
 

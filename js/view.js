@@ -16,7 +16,7 @@
 
 import { CONFIG } from "./config.js";
 import { VALUES, squareName, inCheck, findKing } from "./engine.js";
-import { I18N, GLYPHS, pieceLabel, translate } from "./i18n.js";
+import { I18N, GLYPHS, pieceLabel } from "./i18n.js";
 
 // Map a display position (0..63, top-left first) to a board
 // square, honouring the flip setting.
@@ -31,12 +31,13 @@ export function displayToSquare(flipped, d) {
 export function collectElements() {
   const $ = (id) => document.getElementById(id);
   return {
-    board: $("board"), moves: $("moves"),
+    board: $("board"),
     status: $("status"), statusSub: $("statusSub"),
     banner: $("banner"), barBlack: $("barBlack"),
     clockWhite: $("clockWhite"), clockBlack: $("clockBlack"),
     capturedByWhite: $("capturedByWhite"), capturedByBlack: $("capturedByBlack"),
     diffWhite: $("diffWhite"), diffBlack: $("diffBlack"),
+    noneWhite: $("noneWhite"), noneBlack: $("noneBlack"),
     promoOverlay: $("promoOverlay"), promoChoices: $("promoChoices"),
     undoBtn: $("undoBtn"), langBtn: $("langBtn"),
     boardFrame: document.querySelector(".board-frame"),
@@ -169,7 +170,6 @@ export function render(game, els) {
     if (cell.getAttribute("aria-label") !== label) cell.setAttribute("aria-label", label);
   }
   renderCaptured(game, els);
-  renderMoves(game, els);
   renderClocks(game, els);
   // The board is flat 2D only: the 3D view toggle was removed
   // (Dec 4, 2026), so there is no tilt or view label to apply here.
@@ -189,9 +189,14 @@ function materialOf(list) {
   return list.reduce((sum, p) => sum + VALUES[p], 0);
 }
 
-// Captured pieces, strongest first, as glyphs in the trays; the
-// material lead (+n) beside each tray. Rebuilt only when the
-// captured lists change.
+// Captured pieces in the panel below the board, strongest first,
+// as glyphs in each row's tray; the material lead (+n) beside the
+// tray that is ahead. Rebuilt only when the captured lists change.
+// A row with nothing captured yet shows its "None yet" placeholder
+// instead of an empty tray, so the panel never looks broken at the
+// start of a game. New game and Undo clear the lists (state.js),
+// so the placeholders come back on their own — nothing here needs
+// to know about a restart.
 export function renderCaptured(game, els) {
   const sig = game.capturedByWhite.join(",") + "/" + game.capturedByBlack.join(",");
   if (els.capturedByWhite.dataset.sig !== sig) {
@@ -200,6 +205,10 @@ export function renderCaptured(game, els) {
     els.capturedByWhite.dataset.sig = sig;
     els.capturedByBlack.dataset.sig = sig;
   }
+  // The placeholder is the row's empty state: shown only while its
+  // tray holds nothing, hidden as soon as the first piece lands.
+  if (els.noneWhite) els.noneWhite.classList.toggle("hidden", game.capturedByWhite.length > 0);
+  if (els.noneBlack) els.noneBlack.classList.toggle("hidden", game.capturedByBlack.length > 0);
   const diff = (materialOf(game.capturedByWhite) - materialOf(game.capturedByBlack)) / 100;
   const whiteText = diff > 0 ? "+" + diff : "";
   const blackText = diff < 0 ? "+" + (-diff) : "";
@@ -214,41 +223,6 @@ function rebuildCapturedTray(el, list, colorClass) {
     span.textContent = GLYPHS[p];
     el.appendChild(span);
   });
-}
-
-// The move list as a two-column table (White | Black), the latest
-// row highlighted; rebuilt only when the SAN list changes, and
-// scrolled to the bottom so the newest move is visible.
-export function renderMoves(game, els) {
-  const list = game.engineState.sanList;
-  const sig = list.join("\u0001")  // \u0001 cannot appear in a SAN string;
-  if (els.moves.dataset.sig === sig) return;
-  els.moves.textContent = "";
-  if (!list.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    empty.textContent = translate(game.lang, "noMovesYet");
-    els.moves.appendChild(empty);
-  } else {
-    const table = document.createElement("table");
-    for (let i = 0; i < list.length; i += 2) {
-      const isLast = i + 2 >= list.length;
-      const tr = document.createElement("tr");
-      if (isLast) tr.className = "current";
-      const num = document.createElement("td");
-      num.className = "num";
-      num.textContent = (i / 2 + 1) + ".";
-      const white = document.createElement("td");
-      white.textContent = list[i];
-      const black = document.createElement("td");
-      black.textContent = list[i + 1] || "";
-      tr.appendChild(num); tr.appendChild(white); tr.appendChild(black);
-      table.appendChild(tr);
-    }
-    els.moves.appendChild(table);
-  }
-  els.moves.dataset.sig = sig;
-  els.moves.scrollTop = els.moves.scrollHeight;
 }
 
 function fmtClock(sec) {

@@ -54,8 +54,14 @@ async function playMove(page, from, to) {
   );
 }
 
-async function moveListText(page) {
-  return page.textContent("#moves");
+async function capturedPanelText(page) {
+  return page.textContent(".captured-panel");
+}
+
+// A piece of the given colour on a square, e.g. pieceOn(page, 36, "w")
+// is the white pawn that just played e2 -> e4.
+async function pieceOn(page, square, colour) {
+  return page.locator(`${sq(square)} .piece-${colour}`).count();
 }
 
 const browser = await chromium.launch({ executablePath: CHROMIUM });
@@ -83,10 +89,10 @@ for (const level of ["easy", "medium", "hard", "expert"]) {
     await page.click(`.level-btn[data-level="${level}"]`);
     await page.click("#newBtn");
     await playMove(page, 52, 36); // e2 -> e4
-    const moves = await moveListText(page);
-    assert.match(moves, /e4/);
-    // Two half-moves on the board: White's e4 plus Black's reply.
-    assert.equal(await page.locator("#moves tr").count(), 1);
+    // The pawn landed on e4 and the computer replied (32 pieces
+    // still on the board — no capture yet).
+    assert.equal(await pieceOn(page, 36, "w"), 1);
+    assert.equal(await page.locator(".sq .piece").count(), 32);
   });
 }
 
@@ -104,10 +110,11 @@ await check("hint shows a White move, never the computer's", async () => {
 await check("undo takes back the full round", async () => {
   await page.click("#newBtn");
   await playMove(page, 52, 36); // e4
-  assert.match(await moveListText(page), /e4/);
+  assert.equal(await pieceOn(page, 36, "w"), 1);
   await page.click("#undoBtn");
-  assert.match(await moveListText(page), /No moves yet/);
+  assert.equal(await pieceOn(page, 52, "w"), 1); // pawn back on e2
   assert.equal(await page.locator(".sq .piece").count(), 32);
+  assert.match(await capturedPanelText(page), /None yet/);
 });
 
 await check("drag e2 pawn to e4 moves it", async () => {
@@ -122,7 +129,7 @@ await check("drag e2 pawn to e4 moves it", async () => {
     () => document.getElementById("status")?.textContent?.includes("Your turn"),
     { timeout: 15000 },
   );
-  assert.match(await moveListText(page), /e4/);
+  assert.equal(await pieceOn(page, 36, "w"), 1);
 });
 
 await check("reset asks first; No leaves the game, Yes restarts it", async () => {
@@ -131,11 +138,12 @@ await check("reset asks first; No leaves the game, Yes restarts it", async () =>
   await page.click("#resetBtn");
   assert.ok(await page.locator("#resetOverlay.open").count());
   await page.click("#resetNoBtn");
-  assert.match(await moveListText(page), /e4/); // untouched
+  assert.equal(await pieceOn(page, 36, "w"), 1); // untouched
   await page.click("#resetBtn");
   await page.click("#resetYesBtn");
-  assert.match(await moveListText(page), /No moves yet/);
+  assert.equal(await pieceOn(page, 52, "w"), 1); // pawn back on e2
   assert.equal(await page.locator(".sq .piece").count(), 32);
+  assert.match(await capturedPanelText(page), /None yet/);
 });
 
 await check("language switch translates the whole game and back", async () => {
@@ -172,6 +180,35 @@ await check("no intro line under the title, in either language", async () => {
   assert.equal(await page.locator(".subtitle").count(), 0);
 });
 
+await check("captured panel replaces the MOVES tile, in both languages", async () => {
+  // The MOVES tile was removed (Dec 4, 2026): no move list element
+  // and no "Moves" text anywhere, in either language. In its place
+  // the captured-pieces panel shows two rows — what you have taken
+  // and what the computer has taken — each with a "None yet"
+  // placeholder until its first capture.
+  await page.click("#newBtn");
+  assert.equal(await page.locator(".moves-details").count(), 0);
+  assert.equal(await page.locator("#moves").count(), 0);
+  assert.ok(!(await page.textContent("body")).includes("Moves"));
+  const panel = await capturedPanelText(page);
+  assert.match(panel, /Captured by you/);
+  assert.match(panel, /Captured by computer/);
+  assert.match(panel, /None yet/);
+  // Captured pieces appear in the player bars no more than once:
+  // the bars hold name + clock only now.
+  assert.equal(await page.locator(".player-bar .captured").count(), 0);
+  await page.click("#langBtn");
+  await page.click('#langMenu button[data-lang="zh"]');
+  assert.ok(!(await page.textContent("body")).includes("棋谱"));
+  const panelZh = await capturedPanelText(page);
+  assert.match(panelZh, /你吃掉的棋子/);
+  assert.match(panelZh, /电脑吃掉的棋子/);
+  assert.match(panelZh, /还没有/);
+  await page.click("#langBtn");
+  await page.click('#langMenu button[data-lang="en"]');
+  assert.match(await capturedPanelText(page), /Captured by you/);
+});
+
 await check("flip board swaps the displayed orientation", async () => {
   const before = await page.locator(".sq").first().getAttribute("aria-label");
   await page.click("#flipBtn");
@@ -189,9 +226,8 @@ await check("f3 + g4 line stays consistent (mate path is state-tested)", async (
   await page.click("#newBtn");
   await playMove(page, 53, 45); // f2 -> f3
   await playMove(page, 54, 38); // g2 -> g4
-  const moves = await moveListText(page);
-  assert.match(moves, /f3/);
-  assert.match(moves, /g4/);
+  assert.equal(await pieceOn(page, 45, "w"), 1); // pawn on f3
+  assert.equal(await pieceOn(page, 38, "w"), 1); // pawn on g4
   assert.equal(await page.locator("#banner.show").count(), 0);
 });
 
