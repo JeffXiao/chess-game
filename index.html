@@ -64,9 +64,20 @@
       </div>
 
       <div>
-          <!-- Computer (Black) bar: name and clock only — the
-               captured pieces live in the panel below the board,
-               so each side's captures are shown once, in one place. -->
+          <!-- The white pieces the computer has taken sit directly
+               above the Computer bar, so each side's captures are
+               next to that side (Dec 4, 2026) — easier to view at a
+               glance than both rows together below the board. -->
+          <section class="captured-panel captured-above" aria-label="Captured pieces by computer">
+            <div class="captured-row">
+              <span class="captured-label" data-i18n="capturedByComputer">Captured by computer</span>
+              <span class="captured" id="capturedByBlack"></span>
+              <span class="material-diff" id="diffBlack"></span>
+              <span class="captured-none" id="noneBlack" data-i18n="noneYet">None yet</span>
+            </div>
+          </section>
+
+          <!-- Computer (Black) bar: name and clock only. -->
           <div class="player-bar" id="barBlack">
             <span class="who">♟ <span data-i18n="computer">Computer</span> <span class="thinking-dot" data-i18n="thinking">· thinking…</span></span>
             <span class="clock" id="clockBlack">0:00</span>
@@ -82,24 +93,17 @@
             <span class="clock" id="clockWhite">0:00</span>
           </div>
 
-          <!-- Captured pieces, in one place: the black pieces you
-               have taken, and the white pieces the computer has
-               taken, each with its material lead. "None yet" shows
-               until the first capture in that row. There is no move
-               list any more (Dec 4, 2026) — the history is not
-               kept anywhere, hidden or otherwise. -->
-          <section class="captured-panel" aria-label="Captured pieces">
+          <!-- The black pieces you have taken sit directly below
+               the You bar, next to your side, with their material
+               lead. "None yet" shows until your first capture.
+               There is no move list any more (Dec 4, 2026) — the
+               history is not kept anywhere, hidden or otherwise. -->
+          <section class="captured-panel" aria-label="Captured pieces by you">
             <div class="captured-row">
               <span class="captured-label" data-i18n="capturedByYou">Captured by you</span>
               <span class="captured" id="capturedByWhite"></span>
               <span class="material-diff" id="diffWhite"></span>
               <span class="captured-none" id="noneWhite" data-i18n="noneYet">None yet</span>
-            </div>
-            <div class="captured-row">
-              <span class="captured-label" data-i18n="capturedByComputer">Captured by computer</span>
-              <span class="captured" id="capturedByBlack"></span>
-              <span class="material-diff" id="diffBlack"></span>
-              <span class="captured-none" id="noneBlack" data-i18n="noneYet">None yet</span>
             </div>
           </section>
       </div>

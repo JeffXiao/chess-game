@@ -184,11 +184,12 @@
       .player-bar .clock { margin-left: auto; }
       .material-diff { font-size: 13px; color: var(--ink-soft); font-weight: 700; }
 
-      /* ---------- Captured-pieces panel ----------
-         One place for both sides' captures: a row per side with a
-         label, the captured glyphs (strongest first) and the
-         material lead. The "None yet" placeholder fills a row
-         until its first capture. */
+      /* ---------- Captured-pieces rows ----------
+         One row per side, each sitting next to its own side: the
+         computer's row above the Computer bar, your row below the
+         You bar. Each row has a label, the captured glyphs
+         (strongest first) and the material lead. The "None yet"
+         placeholder fills a row until its first capture. */
       .captured-panel {
         margin-top: 10px;
         border: 1px solid var(--panel-border);
@@ -199,6 +200,9 @@
         flex-direction: column;
         gap: 8px;
       }
+      /* The row above the Computer bar: spacing goes below it
+         (towards the bar) instead of above it. */
+      .captured-panel.captured-above { margin-top: 0; margin-bottom: 8px; }
       .captured-row {
         display: flex;
         align-items: center;

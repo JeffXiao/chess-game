@@ -10,8 +10,9 @@ every level — only the computer's thinking changes:
 
 Full rules: castling, en passant, promotion (with a piece chooser),
 check, checkmate, stalemate, threefold repetition, the fifty-move rule
-and insufficient-material draws. Also: per-side clocks, a captured-pieces
-panel for both sides (with material lead), New game, Undo (a full round),
+and insufficient-material draws. Also: per-side clocks, captured-pieces
+rows next to each side — the computer's above the Computer bar, yours
+below the You bar — each with its material lead, New game, Undo (a full round),
 Hint (your next best move as White — never the computer's), Flip board,
 Reset with an in-page confirmation, a globe menu for English / 中文
 (remembered across visits), drag-and-drop and click-to-move, piece-name
@@ -109,6 +110,13 @@ tests prove the mate itself (Fool's mate and Scholar's mate).
   through the language path, so tapping 3D flipped the state and
   nothing on screen changed — the served-build harness caught it
   then; the toggle itself is now removed outright.)
+- **Captured rows sit next to their own side (Dec 4, 2026).**
+  Jeff asked for the "Captured by computer" row to move above the
+  Computer bar — easier to view at a glance. The single two-row
+  panel below the board was split into two one-row panels: the
+  computer's row above the Computer bar, yours below the You bar.
+  Element ids, i18n keys and render wiring are unchanged; only the
+  markup order and one spacing class (`captured-above`) moved.
 - **Clock ticks notify as `"clock"`.** A full render every second
   would dismiss the piece-name tooltip; ticks refresh the clock
   readouts only.

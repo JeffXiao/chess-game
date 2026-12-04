@@ -323,12 +323,16 @@ test("promotion opens the chooser and the chosen piece lands", async () => {
   assert.equal(game.pendingPromo, null);
 });
 
-// The MOVES tile was removed (Dec 4, 2026) and replaced with a
-// captured-pieces panel: two rows, "Captured by you" (black pieces
-// White has taken) and "Captured by computer" (white pieces Black
-// has taken), each with its material lead and a "None yet"
-// placeholder until its first capture. The move history is not
-// kept anywhere — no move list element, no sanList in the state.
+// The MOVES tile was removed (Dec 4, 2026) and replaced with
+// captured-pieces rows: "Captured by you" (black pieces White has
+// taken) and "Captured by computer" (white pieces Black has taken),
+// each with its material lead and a "None yet" placeholder until
+// its first capture. The rows are split, one per side — the
+// computer's row above the Computer bar, yours below the You bar
+// (Dec 4, 2026) — but the element ids, i18n keys and render wiring
+// are unchanged, so this test only proves the captures themselves.
+// The move history is not kept anywhere — no move list element, no
+// sanList in the state.
 test("captured panel: both sides' captures, lead, undo and new game clear it", () => {
   const { game, els } = freshGame();
   // No move list anywhere, and both rows start on their placeholder.

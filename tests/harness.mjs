@@ -55,7 +55,13 @@ async function playMove(page, from, to) {
 }
 
 async function capturedPanelText(page) {
-  return page.textContent(".captured-panel");
+  // Two one-row panels now — the computer's above the Computer bar,
+  // yours below the You bar — so combine their text.
+  return page.evaluate(() =>
+    [...document.querySelectorAll(".captured-panel")]
+      .map((el) => el.textContent)
+      .join(" "),
+  );
 }
 
 // A piece of the given colour on a square, e.g. pieceOn(page, 36, "w")
@@ -197,6 +203,21 @@ await check("captured panel replaces the MOVES tile, in both languages", async (
   // Captured pieces appear in the player bars no more than once:
   // the bars hold name + clock only now.
   assert.equal(await page.locator(".player-bar .captured").count(), 0);
+  // Each side's captures sit next to its own side (Dec 4, 2026):
+  // the computer's row above the Computer bar, your row below the
+  // You bar. Compare the rows' screen positions with the bars'.
+  const layout = await page.evaluate(() => {
+    const rect = (id) => document.getElementById(id).getBoundingClientRect();
+    const bars = [...document.querySelectorAll(".player-bar")];
+    return {
+      blackTop: rect("capturedByBlack").top,
+      barBlackTop: bars[0].getBoundingClientRect().top,
+      whiteTop: rect("capturedByWhite").top,
+      barWhiteTop: bars[1].getBoundingClientRect().top,
+    };
+  });
+  assert.ok(layout.blackTop < layout.barBlackTop, "computer row above its bar");
+  assert.ok(layout.whiteTop > layout.barWhiteTop, "your row below your bar");
   await page.click("#langBtn");
   await page.click('#langMenu button[data-lang="zh"]');
   assert.ok(!(await page.textContent("body")).includes("棋谱"));
