@@ -24,13 +24,14 @@
         --sq-hint: #6aa5d8;
         --dot: rgba(38, 34, 27, 0.28);
         --shadow: 0 10px 30px rgba(38, 34, 27, 0.16);
-        /* Captured-pieces panels: light tan brown so the piece
-           glyphs read — white pieces on the pale panel were
-           nearly invisible (Dec 4, 2026). The first try, dark
-           wood-brown (#54432e), was too dark, so this is the
-           lighter tan Jeff asked for. Dark-brown text on top. */
-        --captured-bg: #cfa873;
-        --captured-border: #b08d5f;
+        /* Captured-pieces panels: pale tan so the piece glyphs
+           read — white pieces on the pale panel were nearly
+           invisible (Dec 4, 2026). The first try, dark
+           wood-brown (#54432e), was too dark, and the second,
+           tan brown (#cfa873), still too dark — this pale tan
+           is what Jeff asked for. Dark-brown text on top. */
+        --captured-bg: #ecdcbd;
+        --captured-border: #d9c29a;
         --captured-ink: #43301c;
       }
       @media (prefers-color-scheme: dark) {
@@ -47,10 +48,10 @@
           --gold: #d9ab3c;
           --dot: rgba(20, 18, 12, 0.35);
           --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-          /* Dark mode keeps the panels light tan brown, just a
-             shade deeper than in light mode. */
-          --captured-bg: #bd9663;
-          --captured-border: #9a7748;
+          /* Dark mode keeps the panels pale tan, just a shade
+             deeper than in light mode. */
+          --captured-bg: #e2cfab;
+          --captured-border: #c8ad83;
         }
       }
 
@@ -202,11 +203,12 @@
          You bar. Each row has a label, the captured glyphs
          (strongest first) and the material lead. The "None yet"
          placeholder fills a row until its first capture.
-         Light tan-brown background (Dec 4, 2026): the pale panel
-         made the white captured pieces nearly invisible, and the
-         first dark wood-brown try (#54432e) was too dark — on
-         this lighter tan both colours read, with dark-brown
-         labels, "None yet" text and material scores. */
+         Pale tan background (Dec 4, 2026): the pale panel made
+         the white captured pieces nearly invisible, the dark
+         wood-brown try (#54432e) was too dark, and the tan
+         brown try (#cfa873) still too dark — on this pale tan
+         both colours read, with dark-brown labels, "None yet"
+         text and material scores. */
       .captured-panel {
         margin-top: 10px;
         border: 1px solid var(--captured-border);
