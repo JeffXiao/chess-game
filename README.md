@@ -22,6 +22,38 @@ popups on hover, and sound with mute. The board is flat 2D only — the
 Open `index.html` in a browser, or serve the folder (`python3 -m http.server`)
 and open it — there is no build step and no server component.
 
+## Run locally
+
+Prerequisites: Python 3 (for the static server) and Node.js 20+
+(for the tests). The game itself has no build step and no runtime
+dependencies.
+
+```sh
+# From the repo root. ES modules are blocked from file:// by the
+# browser, so serve the folder — do not double-click index.html:
+python3 -m http.server 8901
+# then open http://127.0.0.1:8901/index.html
+```
+
+The tests live in `tests/` and are the only thing that needs
+installing (test-only dependency: `playwright-core 1.65.2`, pinned
+in `tests/package.json` / `tests/package-lock.json`):
+
+```sh
+cd tests
+npm install          # once; installs playwright-core 1.65.2
+npm run test:unit    # engine + state tests (node:test, no browser)
+npm run test         # unit tests, then the Playwright harness
+```
+
+The harness needs the repo root served (see above) and `CHESS_URL`
+pointed at it — see "Tests" below. The browser binary is
+Playwright's cached Chromium
+(`~/.cache/ms-playwright/chromium-1200/chrome-linux64/chrome`);
+override it with `PLAYWRIGHT_CHROMIUM_PATH` if yours lives
+elsewhere. Results at the last full run (Dec 5, 2026):
+**71 unit tests passing**, **17/17 harness checks passing**.
+
 ## Layout
 
 The code follows the web-development skill (`js/`, `css/`, `assets/` split
@@ -74,8 +106,8 @@ language switch, Flip, a check that no 3D view button exists, and a
 narrow-phone overflow check — with zero console errors and zero failed
 requests.
 
-Results at the last full run (Dec 4, 2026): **70 unit tests passing**
-(60 engine + 10 state), **15/15 harness checks passing**.
+Results at the last full run (Dec 5, 2026): **71 unit tests passing**
+(60 engine + 11 state), **17/17 harness checks passing**.
 
 The checkmate path is covered at state level (`tests/state.test.mjs`,
 Fool's mate played move by move, ending with the "computer wins"
@@ -84,6 +116,78 @@ driven live because the computer chooses its own replies — after 1. f3
 it plays Nc6, not e5, and with the e7 pawn still home the queen's
 diagonal to h4 stays blocked, so Qh4# is not available. The engine
 tests prove the mate itself (Fool's mate and Scholar's mate).
+
+## Debug
+
+### Debugging the logic locally (no browser)
+
+The engine is a pure module — no DOM, no randomness except the
+injected `randomFn` of `chooseComputerMove` — so most bugs can be
+reproduced in Node without opening the game at all:
+
+```sh
+cd tests
+# Run one named test only (node:test --test-name-pattern):
+node --test --test-name-pattern="Fool's mate" engine.test.mjs state.test.mjs
+# Run the whole unit suite and see every failure with its stack:
+npm run test:unit
+```
+
+Or poke at the engine directly in a one-liner (from the repo root):
+
+```sh
+node --input-type=module -e "import { initialState, legalMoves } from './js/engine.js'; const st = initialState(); console.log('legal moves from start:', legalMoves(st, 'w').length);"
+# legal moves from start: 20
+```
+
+Useful entry points when tracing a bug: `legalMoves(st, color)` and
+`makeMove` / `unmakeMove` in `js/engine.js` (move generation and
+rules), `searchRoot` / `chooseComputerMove` in the same file (what
+the computer plays and why), and `ChessGame` in `js/state.js` (the
+one state owner — every action goes through it, and the computer's
+reply timer ids live there, so a stray reply after New game / Undo /
+Reset starts in that file).
+
+### Debugging in Chrome DevTools
+
+1. Serve the repo root and open the page
+   (`python3 -m http.server 8901`, then
+   `http://127.0.0.1:8901/index.html` — see "Run locally").
+2. Open DevTools: `F12`, or `Cmd+Option+I` on a Mac.
+3. **Sources** — the page loads real ES modules, so each file shows
+   up under `localhost:8901` as `js/engine.js`, `js/state.js`,
+   `js/view.js`, `js/drag.js`, `js/main.js`, etc. Click a line number
+   to set a breakpoint, then play a move: execution pauses there and
+   the **Scope** pane shows the local variables (`st`, `m`,
+   `game`...). Good first breakpoints: `makeMove` in `engine.js`
+   (is the move the player intended?), `chooseComputerMove` in
+   `engine.js` (what did the search pick?), `renderCaptured` in
+   `view.js` (are the captured rows updating?), and the
+   `pointerdown` handler in `drag.js` (is a drag starting at all?).
+   Reload the page (`Cmd+R`) to hit a breakpoint again from a fresh
+   game — breakpoints survive reloads.
+4. **Console** — there is no `window.game` handle: the game state
+   lives inside the modules, not on `window`, so inspect state from
+   a breakpoint's Scope pane rather than from the console. What the
+   console is for here: reading errors (the harness asserts zero
+   console errors and zero failed requests on every run), and
+   checking the live DOM, e.g.
+   `document.querySelectorAll('.sq .piece').length` should be 32 at
+   the start of a game, and `document.getElementById('status')`
+   shows whose turn it is.
+5. **Network** — every request should be a same-origin file
+   (`index.html`, `css/game.css`, `js/*.js`,
+   `assets/icons/sprite.svg`); the game makes no `fetch`/XHR calls
+   and loads nothing external, so any failed request is a real
+   problem, not a flaky CDN.
+6. **Device toolbar** (the phone icon, or `Cmd+Shift+M`) — set the
+   width to 390 px to check the phone layout; the page must not
+   scroll sideways (the harness checks this on every run).
+
+If a bug only shows up in the browser and not in the unit tests,
+write the failing position down as a test in `tests/state.test.mjs`
+first (both sides played move by move — that is how Fool's mate is
+covered), then fix the code until the suite is green again.
 
 ## Decisions made while splitting
 
