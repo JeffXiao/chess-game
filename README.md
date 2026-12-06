@@ -19,6 +19,8 @@ Reset with an in-page confirmation, a globe menu for English / 中文
 popups on hover, and sound with mute. The board is flat 2D only — the
 3D / 2D view toggle was removed on Dec 4, 2026.
 
+Live site: https://jeffxiao.github.io/chess-game/
+
 Open `index.html` in a browser, or serve the folder (`python3 -m http.server`)
 and open it — there is no build step and no server component.
 
