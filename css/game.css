@@ -16,6 +16,7 @@
         --accent-soft: #e3ecdf;
         --danger: #a33327;
         --gold: #b98a1c;
+        --sort-ink: #3355c4;   /* Cross Math icon-button blue */
         --sq-light: #f0d9b5;
         --sq-dark: #b58863;
         --sq-select: #7fae5a;
@@ -24,15 +25,18 @@
         --sq-hint: #6aa5d8;
         --dot: rgba(38, 34, 27, 0.28);
         --shadow: 0 10px 30px rgba(38, 34, 27, 0.16);
-        /* Captured-pieces panels: pale tan so the piece glyphs
-           read — white pieces on the pale panel were nearly
-           invisible (Dec 4, 2026). The first try, dark
-           wood-brown (#54432e), was too dark, and the second,
-           tan brown (#cfa873), still too dark — this pale tan
-           is what Jeff asked for. Dark-brown text on top. */
+        /* Captured-pieces panels: a very light brown background —
+           warm enough that the white pieces the computer has
+           captured still stand out (they all but vanish on the
+           pale panel colour), pale enough to sit comfortably
+           beside the board. Text inside is dark brown, white
+           pieces carry a dark outline shadow, and black pieces
+           get a faint pale shadow so both colours read. */
         --captured-bg: #ecdcbd;
-        --captured-border: #d9c29a;
-        --captured-ink: #43301c;
+        --captured-border: #d3bd93;
+        --captured-ink: #3a2a14;
+        --captured-ink-soft: #6b5433;
+        --captured-divider: rgba(58, 42, 20, 0.22);
       }
       @media (prefers-color-scheme: dark) {
         :root {
@@ -46,12 +50,14 @@
           --accent-soft: #2c3a2c;
           --danger: #e07a6a;
           --gold: #d9ab3c;
+          --sort-ink: #93aef5;   /* Cross Math icon-button blue, dark */
           --dot: rgba(20, 18, 12, 0.35);
           --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-          /* Dark mode keeps the panels pale tan, just a shade
-             deeper than in light mode. */
           --captured-bg: #e2cfab;
-          --captured-border: #c8ad83;
+          --captured-border: #c4ab7c;
+          --captured-ink: #2e2010;
+          --captured-ink-soft: #57402a;
+          --captured-divider: rgba(46, 32, 16, 0.25);
         }
       }
 
@@ -86,7 +92,12 @@
         letter-spacing: 0.01em;
         margin: 0;
       }
-      h1 .king { color: var(--accent); }
+      /* The small piece icons used beside the title and the
+         player / captured-tray labels. The black-and-white
+         Staunton artwork is tall and narrow, so these size by
+         height and let the width follow the artwork. */
+      .title-piece { width: auto; height: 34px; vertical-align: -5px; filter: drop-shadow(0 2px 2px rgba(59, 36, 14, 0.35)); }
+      .label-piece { width: auto; height: 22px; vertical-align: -5px; filter: drop-shadow(0 1.5px 1.5px rgba(59, 36, 14, 0.35)); }
       .top-actions { display: flex; gap: 6px; }
       .icon-btn {
         width: 40px; height: 40px; min-width: 40px; min-height: 40px;
@@ -138,6 +149,24 @@
       .lang-menu button[aria-checked="true"] { background: var(--accent-soft); }
       .lang-menu button .check { visibility: hidden; font-size: 14px; }
       .lang-menu button[aria-checked="true"] .check { visibility: visible; }
+      /* Sound button: the Cross Math game's .sound-btn styling,
+         copied as-is — blue glyph, 8px/10px padding, 20px icon,
+         and only the glyph swaps when sound is off (the button
+         itself never highlights or dims). Width is left to the
+         padding + icon, exactly as in the Cross game, instead of
+         .icon-btn's fixed 40px. */
+      .sound-btn { color: var(--sort-ink); padding: 8px 10px; justify-content: center; width: auto; min-width: 0; }
+      .sound-btn svg { width: 20px; height: 20px; display: block; flex: none; }
+      .sound-btn .icon-sound-off { display: none; }
+      .sound-btn[aria-pressed="false"] .icon-sound-on { display: none; }
+      .sound-btn[aria-pressed="false"] .icon-sound-off { display: block; }
+      /* Language button: the Cross Math game's .lang-btn styling,
+         copied as-is — blue 20px globe with the EN / 中文 code
+         beside it in ink. Width is left to padding + globe + code,
+         exactly as in the Cross game. */
+      .lang-btn { color: var(--sort-ink); padding: 8px 10px; justify-content: center; gap: 6px; width: auto; min-width: 0; }
+      .lang-btn svg { width: 20px; height: 20px; display: block; flex: none; }
+      .lang-btn .lang-code { font-size: 13px; line-height: 1; color: var(--ink); }
       .icon-btn:disabled { opacity: 0.4; cursor: default; }
       .icon-btn:active:not(:disabled) { transform: translateY(1px); }
 
@@ -185,62 +214,39 @@
         box-shadow: 0 1px 6px rgba(0,0,0,0.12);
       }
 
-      /* ---------- Player bars (name, clock) ---------- */
+      /* ---------- Player bars (name, clock, captured pieces) ---------- */
       .player-bar {
         display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: 10px;
         padding: 6px 2px;
         min-height: 40px;
       }
       .player-bar .who { font-weight: 700; font-size: 15px; white-space: nowrap; }
-      .player-bar .clock { margin-left: auto; }
+      .captured { flex: 1; min-height: 30px; display: flex; align-items: flex-end; flex-wrap: wrap; }
+      /* Captured pieces are the same black-and-white artwork,
+         tray-sized and lined up like pieces set down off the
+         board, bases on one line. The tray's full height (30px)
+         is the king's height; every other piece takes its --ph
+         share of it, so the set's proportions hold in the tray
+         just as they do on the board. */
+      .captured .piece-img { width: auto; height: calc(30px * var(--ph, 1)); flex: 0 0 auto; margin-right: 2px; filter: drop-shadow(1px 2px 1.5px rgba(59, 36, 14, 0.4)) drop-shadow(0 4px 4px rgba(59, 36, 14, 0.2)); }
+      .captured .cap-none { font-size: 13.5px; letter-spacing: 0; color: var(--ink-soft); align-self: center; }
       .material-diff { font-size: 13px; color: var(--ink-soft); font-weight: 700; }
 
-      /* ---------- Captured-pieces rows ----------
-         One row per side, each sitting next to its own side: the
-         computer's row above the Computer bar, your row below the
-         You bar. Each row has a label, the captured glyphs
-         (strongest first) and the material lead. The "None yet"
-         placeholder fills a row until its first capture.
-         Pale tan background (Dec 4, 2026): the pale panel made
-         the white captured pieces nearly invisible, the dark
-         wood-brown try (#54432e) was too dark, and the tan
-         brown try (#cfa873) still too dark — on this pale tan
-         both colours read, with dark-brown labels, "None yet"
-         text and material scores. */
-      .captured-panel {
-        margin-top: 10px;
-        border: 1px solid var(--captured-border);
-        background: var(--captured-bg);
-        border-radius: 12px;
-        padding: 10px 12px;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-      /* The row above the Computer bar: spacing goes below it
-         (towards the bar) instead of above it. */
-      .captured-panel.captured-above { margin-top: 0; margin-bottom: 8px; }
-      .captured-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-height: 28px;
-      }
-      .captured-label { font-size: 13px; font-weight: 700; color: var(--captured-ink); white-space: nowrap; }
-      .captured-panel .captured { flex: 1; font-size: 20px; line-height: 1; letter-spacing: 1px; min-height: 24px; }
-      /* White glyphs keep their dark outline shadow so they
-         read on the light tan ground. */
-      .captured-panel .captured .cap-w { color: #fafafa; text-shadow: 0 0 3px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.5); }
-      /* Black glyphs get only a faint pale shadow on the light
-         tan — no bright halo, which the dark ground needed. */
-      .captured-panel .captured .cap-b { color: #1c1a17; text-shadow: 0 0 3px rgba(255,255,255,.35); }
-      .captured-none { font-size: 13px; color: var(--captured-ink); }
-      /* The material lead (+n) sits inside the tan panel too,
-         so it takes the dark-brown text like the label does. */
-      .captured-panel .material-diff { color: var(--captured-ink); }
-      .hidden { display: none; }
+      /* ---------- Captured pieces panels (replace the old Moves tile) ----------
+         Two one-row panels, one per side, each sitting next to the
+         side it belongs to: the pieces the COMPUTER has captured
+         from you sit above the Computer bar, and the pieces YOU
+         have captured from the computer sit below your bar. */
+      .captured-panel { margin-top: 12px; border: 1px solid var(--captured-border); background: var(--captured-bg); color: var(--captured-ink); border-radius: 12px; padding: 6px 14px; }
+      .captured-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; min-height: 46px; }
+      .captured-row + .captured-row { border-top: 1px solid var(--captured-divider); }
+      .captured-who { font-weight: 700; font-size: 14px; white-space: nowrap; min-width: 168px; color: var(--captured-ink); }
+      .captured-panel .material-diff { color: var(--captured-ink-soft); }
+      .captured-panel .captured .cap-none { color: var(--captured-ink-soft); }
+      @media (max-width: 480px) { .captured-who { min-width: 0; white-space: normal; } .captured-row { flex-wrap: wrap; row-gap: 4px; } }
       .clock {
         font-variant-numeric: tabular-nums;
         font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -280,14 +286,16 @@
       .sq {
         position: relative;
         display: flex;
-        align-items: center;
+        /* Pieces stand on a shared baseline near the bottom of
+           the square (see .sq .piece), like real pieces on a
+           board, instead of floating centred at different
+           heights. */
+        align-items: flex-end;
         justify-content: center;
         cursor: pointer;
         border: 0;
         padding: 0;
         margin: 0;
-        font-size: clamp(26px, 8.4vw, 52px);
-        line-height: 1;
       }
       .sq.light { background: var(--sq-light); }
       .sq.dark  { background: var(--sq-dark); }
@@ -321,12 +329,49 @@
         border: calc(min(1vw, 5px) + 2px) solid var(--dot);
         z-index: 2;
       }
-      .sq .piece { position: relative; z-index: 3; pointer-events: none; }
+      /* A board piece sits above the highlight layers and stands
+         on the square's baseline (3% up from the bottom edge),
+         shifted a further 7px up.
+         The king fills 94% of the square's height, minus an 8px
+         trim (see --trim below); every other piece takes its
+         --ph share of that 94%, so the pieces are scaled by one
+         common factor and keep the set's true Staunton
+         proportions — king tallest, pawn shortest — instead of
+         all being stretched to the same height. The trim only
+         lowers the kings' tops: their bases stay on the shared
+         baseline with every other piece. Width follows the
+         artwork, never stretched. Two layered drop-shadows cast
+         down and to the right — a tight contact shadow plus a
+         softer, wider one — so the piece stands on the wood
+         like a real one instead of lying flat on it. */
+      .sq .piece { position: relative; z-index: 3; pointer-events: none; width: auto; height: calc(94% * var(--ph, 1) - var(--trim, 0px)); margin-bottom: 3%; transform: translateY(-7px); display: block; filter: drop-shadow(1.5px 3px 2px rgba(59, 36, 14, 0.42)) drop-shadow(0 7px 7px rgba(59, 36, 14, 0.24)); }
+      /* Each piece type's height as a share of the king's, taken
+         from the source artwork itself (king 100 units tall,
+         queen 82, bishop 78, knight 75, rook 72, pawn 60).
+         pieceImg stamps the matching pc-* class on every piece
+         it draws — board, captured trays, drag ghost and
+         promotion chooser all read the same --ph — so the
+         proportions are identical everywhere a piece appears.
+         White and black of a type share one share, keeping the
+         two sides a matched pair. The one extra per-piece tweak:
+         the kings carry --trim: 8px, subtracted from their board
+         (and drag-ghost) height, so both the black and white
+         king stand 8px shorter than the artwork's full height.
+         The knight images are used as they are: in this set
+         both knights face right. */
+      .pc-k { --ph: 1; --trim: 8px; }
+      .pc-q { --ph: 0.82; }
+      .pc-b { --ph: 0.78; }
+      .pc-n { --ph: 0.75; }
+      .pc-r { --ph: 0.72; }
+      .pc-p { --ph: 0.60; }
       /* Dragging: the square under the pointer lights up with an
          inset ring (box-shadow, so it never clashes with the
          ::before highlight layers), the picked-up piece's home
          square shows it faded, and a floating copy of the piece
-         follows the pointer. */
+         follows the pointer. The ghost uses the board's height
+         formula, kings' 8px trim included, so a picked-up king
+         doesn't grow back to full height. */
       .sq.drop-hover { box-shadow: inset 0 0 0 4px var(--sq-hint), inset 0 0 0 9px rgba(106, 165, 216, 0.35); }
       .sq.drag-source .piece { opacity: 0.25; }
       .board.dragging { cursor: grabbing; }
@@ -336,14 +381,13 @@
         z-index: 100;
         pointer-events: none;
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: center;
         line-height: 1;
         transform: translate(-50%, -50%) scale(1.12);
-        filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
+        filter: drop-shadow(3px 10px 7px rgba(43, 26, 10, 0.45)) drop-shadow(0 18px 16px rgba(43, 26, 10, 0.28));
       }
-      .piece-w { color: #faf7f0; text-shadow: 0 1px 1px rgba(0,0,0,.65), 0 0 2px rgba(0,0,0,.6); }
-      .piece-b { color: #191713; text-shadow: 0 1px 1px rgba(255,255,255,.35); }
+      .drag-piece .piece-img { width: auto; height: calc(94% * var(--ph, 1) - var(--trim, 0px)); margin-bottom: 3%; display: block; }
       .coord {
         position: absolute; z-index: 4;
         font-size: clamp(8px, 1.8vw, 11px);
@@ -405,8 +449,9 @@
       .promo-box p { margin: 0 0 12px; font-weight: 700; font-size: 16px; }
       .promo-choices { display: flex; gap: 8px; }
       .promo-choices button {
-        font-size: 44px; line-height: 1;
         width: 68px; height: 68px;
+        display: inline-flex; align-items: flex-end; justify-content: center;
+        padding: 4px 4px 7px;
         border-radius: 10px;
         border: 1px solid var(--panel-border);
         background: var(--bg);
@@ -414,6 +459,7 @@
         color: var(--ink);
       }
       .promo-choices button:hover { border-color: var(--accent); }
+      .promo-choices .piece-img { width: auto; height: calc(54px * var(--ph, 1)); display: block; filter: drop-shadow(1.5px 3px 2px rgba(59, 36, 14, 0.4)) drop-shadow(0 6px 6px rgba(59, 36, 14, 0.22)); }
 
       /* ---------- Reset confirmation (same pattern as the
          crossword game's Reset dialog) ---------- */
@@ -468,9 +514,3 @@
       /* Moved here from an inline style on #statusSub in the
          original single-file game, so the markup stays style-free. */
       #statusSub { margin: 0 0 10px; min-height: 18px; }
-
-      /* Sound button: two sprite icons in one button, only one
-         ever visible. main.js flips the button's sound-on /
-         sound-off class; the stylesheet hides the other icon. */
-      .sound-off .icon-sound-on { display: none; }
-      .sound-on .icon-sound-off { display: none; }

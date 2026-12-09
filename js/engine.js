@@ -476,14 +476,20 @@ export function chooseComputerMove(st, levelKey, randomFn = Math.random) {
    move down the ranking is used instead, so a hint can
    never point at a black piece. */
 export function bestHintMove(st) {
-  if (st.turn !== "w") return null;   // hints exist only on the player's turn
-  const legal = legalMoves(st, "w");
+  // The hint is for the side to move — in this game that is
+  // always White (the player). The search is side-to-move
+  // relative, so it works for whichever side's turn it is; the
+  // only thing that changes is which colour's pieces count as
+  // "own". The caller (state.requestHint) only ever asks on
+  // White's turn.
+  const side = st.turn;
+  const legal = legalMoves(st, side);
   if (!legal.length) return null;
   const ranked = searchRoot(st, CONFIG.HINT_DEPTH);
   for (let i = 0; i < ranked.length; i++) {
     const m = ranked[i].move;
     const piece = st.board[m.from];
-    if (!piece || piece[0] !== "w") continue;   // not the player's piece: skip it
+    if (!piece || piece[0] !== side) continue;   // not the side's piece: skip it
     let verified = false;
     for (let j = 0; j < legal.length; j++) {
       if (legal[j].from === m.from && legal[j].to === m.to && legal[j].promo === m.promo) {

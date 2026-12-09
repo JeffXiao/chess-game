@@ -15,9 +15,9 @@ export const I18N = {
     hard: "Hard", hardDesc: "Thinks 3 moves ahead", expert: "Expert", expertDesc: "Thinks 4 moves ahead",
     computer: "Computer", you: "You", thinking: "· thinking…",
     timeLabel: "Time", hintsLabel: "Hints",
-    newGame: "New game", undo: "Undo", hint: "Hint", flip: "Flip board",
+    undo: "Undo", hint: "Hint", flip: "Flip board",
     capturedByYou: "Captured by you", capturedByComputer: "Captured by computer",
-    noneYet: "None yet",
+    noCapturesYet: "None yet",
     promoteTo: "Promote to",
     yourTurn: "Your turn", yourTurnCheck: "Your turn — you are in check!",
     computerTurn: "Computer is thinking…",
@@ -38,9 +38,9 @@ export const I18N = {
     hard: "困难", hardDesc: "向前想 3 步", expert: "专家", expertDesc: "向前想 4 步",
     computer: "电脑", you: "你", thinking: "· 思考中…",
     timeLabel: "时间", hintsLabel: "提示",
-    newGame: "新对局", undo: "悔棋", hint: "提示", flip: "翻转棋盘",
+    undo: "悔棋", hint: "提示", flip: "翻转棋盘",
     capturedByYou: "你吃掉的棋子", capturedByComputer: "电脑吃掉的棋子",
-    noneYet: "还没有",
+    noCapturesYet: "尚未吃子",
     promoteTo: "升变为",
     yourTurn: "轮到你走棋", yourTurnCheck: "轮到你走棋 — 你被将军了!",
     computerTurn: "电脑思考中…",
@@ -57,10 +57,11 @@ export const I18N = {
   }
 };
 
-// Board glyphs: the same Unicode chess characters the original used
-// for pieces on the board, in the captured trays, in the drag ghost
-// and in the promotion chooser.
-export const GLYPHS = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♞", P: "♟" };
+// Piece artwork file names: the checkerboard black-and-white PNG
+// set in assets/ — one file per piece, both colours. The file
+// names are fixed (never user input), so a piece image's src is
+// always built from these constants plus the piece's colour.
+export const PIECE_FILES = { K: "king", Q: "queen", R: "rook", B: "bishop", N: "knight", P: "pawn" };
 
 // Full piece names for the hover popup, per language. The popup says
 // the colour too, so a black knight and a white knight are never

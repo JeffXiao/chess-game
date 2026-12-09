@@ -22,7 +22,7 @@
 // race a fast second tap; consuming it in the click handler cannot).
 
 import { CONFIG } from "./config.js";
-import { GLYPHS } from "./i18n.js";
+import { pieceImg } from "./view.js";
 import { legalMoves } from "./engine.js";
 
 export class DragController {
@@ -58,10 +58,14 @@ export class DragController {
     const sq = this.squareFromClient(ev.clientX, ev.clientY);
     if (sq < 0) return;
     const p = this.game.engineState.board[sq];
-    if (!p || p[0] !== "w") return;   // only your own pieces can be picked up
+    // Only the side to move's pieces can be picked up: White's,
+    // since only White is human (the guard above already stopped
+    // Black's turn).
+    const side = this.game.engineState.turn;
+    if (!p || p[0] !== side) return;
     this.drag = {
       from: sq,
-      moves: legalMoves(this.game.engineState, "w").filter((m) => m.from === sq),
+      moves: legalMoves(this.game.engineState, side).filter((m) => m.from === sq),
       startX: ev.clientX, startY: ev.clientY,
       pointerId: ev.pointerId, active: false, ghost: null, hover: -1
     };
@@ -84,14 +88,16 @@ export class DragController {
       const piece = this.game.engineState.board[this.drag.from];
       const cell = this.view.els.board.getBoundingClientRect().width / 8;
       const ghost = document.createElement("div");
-      ghost.className = "drag-piece " + (piece[0] === "w" ? "piece-w" : "piece-b");
-      ghost.textContent = GLYPHS[piece[1]];
+      ghost.className = "drag-piece";
+      // The floating copy is the same piece image as on the board
+      // (kings' 8px trim included, via the pc-* class), so a
+      // picked-up king doesn't grow back to full height.
+      ghost.appendChild(pieceImg(piece[0], piece[1]));
       // Ghost size is genuinely dynamic (it tracks the live cell size),
       // so like its x/y it goes through setProperty, never a bare style
       // assignment — the skill's one exception for dynamic values.
       ghost.style.setProperty("width", cell + "px");
       ghost.style.setProperty("height", cell + "px");
-      ghost.style.setProperty("font-size", Math.round(cell * 0.78) + "px");
       document.body.appendChild(ghost);
       this.drag.ghost = ghost;
       this.view.els.board.classList.add("dragging");

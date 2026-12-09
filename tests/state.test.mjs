@@ -148,7 +148,7 @@ function freshGame() {
     }
     view.render(game, els);
     view.refreshUndoBtn(game, els);
-    if (game.pendingPromo) view.openPromo(els, game.pendingPromo, (m) => game.choosePromo(m));
+    if (game.pendingPromo) view.openPromo(game, els, game.pendingPromo, (m) => game.choosePromo(m));
     else view.closePromo(els);
   });
   game.newGame();
@@ -160,11 +160,26 @@ function countPieces(els) {
   let coords = 0;
   for (const cell of els.board.children) {
     for (const ch of cell.children) {
-      if (ch.className.startsWith("piece ")) pieces++;
+      // Board pieces are <img class="piece-img pc-* piece">; the
+      // "piece" class is what marks one (coords are spans).
+      if (ch.className.split(" ").includes("piece")) pieces++;
       if (ch.className.startsWith("coord ")) coords++;
     }
   }
   return { pieces, coords };
+}
+
+// A captured tray's contents: the piece images it holds (by file
+// name) plus whether its "None yet" placeholder is showing. The
+// trays hold <img> elements now, not glyph text, so textContent
+// alone can't tell a capture from an empty tray.
+function trayContents(el) {
+  const imgs = el.children.filter((c) => c.className.split(" ").includes("piece-img"));
+  const none = el.children.find((c) => c.className.split(" ").includes("cap-none"));
+  return {
+    pieces: imgs.map((img) => img.src.split("/").pop()),
+    noneYet: none ? none.textContent : null,
+  };
 }
 
 // Play a fully-specified move through the game's own action, for
@@ -229,6 +244,23 @@ test("undo after checkmate reopens the game", () => {
   assert.equal(els.banner.classList.contains("show"), false);
 });
 
+// Two-player mode and the Share button were removed (Dec 9, 2026):
+// the game is vs Computer only, so there is no mode to switch, no
+// share action and no new-game button — Reset is the restart.
+// This test locks the removal in at state level; the harness
+// checks the same from the live page.
+test("no two-player mode, no share, no new-game button", () => {
+  const { game, els } = freshGame();
+  assert.equal(game.mode, undefined);
+  assert.equal(typeof game.setMode, "undefined");
+  assert.equal(els.modes, undefined);
+  assert.equal(els.shareBtn, undefined);
+  assert.equal(els.newBtn, undefined);
+  assert.equal(els.toast, undefined);
+  assert.equal(typeof view.applyMode, "undefined");
+  assert.equal(typeof view.showToast, "undefined");
+});
+
 // The 3D view toggle was removed (Dec 4, 2026): the board is flat
 // 2D only, so there is no view button, no view state and no tilted
 // board class — this test locks the removal in.
@@ -260,10 +292,22 @@ test("language switch translates status and piece names", () => {
   assert.match(els.status.textContent, /轮到你走棋/);
   const knightCell = els.board.children.find((c) => c.getAttribute("aria-label")?.includes("b1"));
   assert.match(knightCell.getAttribute("aria-label"), /骑士/);
+  // The player bars, captured rows and globe-button code follow
+  // the language too (they are set by id, not data-i18n).
+  assert.equal(els.topWhoLabel.textContent, "电脑");
+  assert.equal(els.bottomWhoLabel.textContent, "你");
+  assert.equal(els.capturedTopLabel.textContent, "电脑吃掉的棋子");
+  assert.equal(els.capturedBottomLabel.textContent, "你吃掉的棋子");
+  assert.equal(els.langCode.textContent, "中文");
   game.setLanguage("en");
   view.applyLang(game, els);
   view.refreshStatusText(game, els);
   assert.equal(els.status.textContent, "Your turn");
+  assert.equal(els.topWhoLabel.textContent, "Computer");
+  assert.equal(els.bottomWhoLabel.textContent, "You");
+  assert.equal(els.capturedTopLabel.textContent, "Captured by computer");
+  assert.equal(els.capturedBottomLabel.textContent, "Captured by you");
+  assert.equal(els.langCode.textContent, "EN");
 });
 
 test("hint highlights a White move and says so in words", async () => {
@@ -276,15 +320,21 @@ test("hint highlights a White move and says so in words", async () => {
   assert.match(els.statusSub.textContent, /Hint/);
 });
 
-test("reset asks first; No leaves the game, Yes restarts it", () => {
+test("reset asks first; No leaves the game, Yes restarts it", async () => {
   const { game, els } = freshGame();
   play(game, 52, 36); // e4
   assert.equal(game.engineState.history.length, 1);
+  // Reset does nothing while the computer is still thinking (the
+  // reply belongs to the game being reset): wait for the reply,
+  // then the dialog opens.
+  game.openResetConfirm();
+  assert.equal(game.resetConfirmOpen, false);
+  await sleep(900); // computer replies, thinking clears
   game.openResetConfirm();
   assert.equal(game.resetConfirmOpen, true);
   assert.ok(els.resetOverlay.classList.contains("open"));
   game.closeResetConfirm();
-  assert.equal(game.engineState.history.length, 1); // untouched
+  assert.equal(game.engineState.history.length, 2); // untouched (e4 + reply)
   game.openResetConfirm();
   game.confirmReset();
   assert.equal(game.engineState.history.length, 0);
@@ -329,19 +379,17 @@ test("promotion opens the chooser and the chosen piece lands", async () => {
 // each with its material lead and a "None yet" placeholder until
 // its first capture. The rows are split, one per side — the
 // computer's row above the Computer bar, yours below the You bar
-// (Dec 4, 2026) — but the element ids, i18n keys and render wiring
-// are unchanged, so this test only proves the captures themselves.
-// The move history is not kept anywhere — no move list element, no
-// sanList in the state.
+// (Dec 4, 2026) — and the trays hold piece images now, with the
+// placeholder as a span inside the tray. The move history is not
+// kept anywhere — no move list element, no sanList in the state.
 test("captured panel: both sides' captures, lead, undo and new game clear it", () => {
   const { game, els } = freshGame();
-  // No move list anywhere, and both rows start on their placeholder.
+  // No move list anywhere, and both rows start on their placeholder
+  // — a "None yet" span inside the tray, no piece images yet.
   assert.equal(els.moves, undefined);
   assert.equal(game.engineState.sanList, undefined);
-  assert.equal(els.noneWhite.classList.contains("hidden"), false);
-  assert.equal(els.noneBlack.classList.contains("hidden"), false);
-  assert.equal(els.capturedByWhite.textContent, "");
-  assert.equal(els.capturedByBlack.textContent, "");
+  assert.deepEqual(trayContents(els.capturedByWhite), { pieces: [], noneYet: "None yet" });
+  assert.deepEqual(trayContents(els.capturedByBlack), { pieces: [], noneYet: "None yet" });
   // 1. e4 d5 2. exd5 Qxd5: each side takes a pawn (the line is
   // played move by move through playMove, so no computer reply
   // interferes — the pending timers are synchronous here and
@@ -349,32 +397,26 @@ test("captured panel: both sides' captures, lead, undo and new game clear it", (
   play(game, 52, 36); // e4
   play(game, 11, 27); // d5
   play(game, 36, 27); // exd5 — White takes the pawn
-  assert.equal(els.capturedByWhite.textContent, "♟");
+  assert.deepEqual(trayContents(els.capturedByWhite), { pieces: ["black-pawn-transparent.png"], noneYet: null });
   assert.equal(els.diffWhite.textContent, "+1");
-  assert.equal(els.noneWhite.classList.contains("hidden"), true);
-  assert.equal(els.noneBlack.classList.contains("hidden"), false);
+  assert.deepEqual(trayContents(els.capturedByBlack), { pieces: [], noneYet: "None yet" });
   play(game, 3, 27); // Qxd5 — Black takes the pawn back
-  assert.equal(els.capturedByBlack.textContent, "♟");
-  assert.equal(els.noneBlack.classList.contains("hidden"), true);
+  assert.deepEqual(trayContents(els.capturedByBlack), { pieces: ["white-pawn-transparent.png"], noneYet: null });
   // Material is level again (a pawn each), so neither side leads.
   assert.equal(els.diffWhite.textContent, "");
   assert.equal(els.diffBlack.textContent, "");
   // Undo takes back the full round (Qxd5 + exd5): both trays empty
   // again and both placeholders back.
   game.undoRound();
-  assert.equal(els.capturedByWhite.textContent, "");
-  assert.equal(els.capturedByBlack.textContent, "");
-  assert.equal(els.noneWhite.classList.contains("hidden"), false);
-  assert.equal(els.noneBlack.classList.contains("hidden"), false);
+  assert.deepEqual(trayContents(els.capturedByWhite), { pieces: [], noneYet: "None yet" });
+  assert.deepEqual(trayContents(els.capturedByBlack), { pieces: [], noneYet: "None yet" });
   // And a fresh game clears the panel too. (Undo left the game at
   // 1. e4 d5, so the capture is replayed from there, not from the
   // start — e2 is already empty.)
   play(game, 36, 27); // exd5 again
-  assert.equal(els.capturedByWhite.textContent, "♟");
+  assert.deepEqual(trayContents(els.capturedByWhite), { pieces: ["black-pawn-transparent.png"], noneYet: null });
   game.newGame();
-  assert.equal(els.capturedByWhite.textContent, "");
-  assert.equal(els.capturedByBlack.textContent, "");
+  assert.deepEqual(trayContents(els.capturedByWhite), { pieces: [], noneYet: "None yet" });
+  assert.deepEqual(trayContents(els.capturedByBlack), { pieces: [], noneYet: "None yet" });
   assert.equal(els.diffWhite.textContent, "");
-  assert.equal(els.noneWhite.classList.contains("hidden"), false);
-  assert.equal(els.noneBlack.classList.contains("hidden"), false);
 });

@@ -437,11 +437,20 @@ test("hint returns a legal White move on White's turn", () => {
     "hint must be one of White's legal moves");
 });
 
-test("hint returns null on Black's turn", () => {
+// The hint used to be White-only (Dec 7, 2026, two-player mode):
+// it now belongs to the side to move, so after 1. e4 it returns a
+// legal Black move instead of null. Computer mode still only asks
+// on White's turn — the state owner enforces that, not the engine.
+test("hint returns a legal Black move on Black's turn", () => {
   const st = initialState();
   play(st, "e2", "e4");
   assert.equal(st.turn, "b");
-  assert.equal(bestHintMove(st), null);
+  const hint = bestHintMove(st);
+  assert.ok(hint, "a hint should exist on Black's turn too");
+  assert.ok(st.board[hint.from].startsWith("b"), "hint must start on a Black piece");
+  const legal = legalMoves(st, "b");
+  assert.ok(legal.some((m) => m.from === hint.from && m.to === hint.to && m.promo === hint.promo),
+    "hint must be one of Black's legal moves");
 });
 
 test("hint returns null when White is checkmated", () => {

@@ -57,11 +57,13 @@ export class ChessGame {
     this.statusSub = "";
 
     // Pending computer-move timers (ids from computerMoveSoon).
-    // They must be cancellable: a player can hit New game, Undo or
-    // Reset inside the ~380 ms thinking pause, and a timer left
-    // running would later fire on a position that is no longer the
+    // They must be cancellable: a player can hit New game or Undo
+    // inside the ~380 ms thinking pause, and a timer left running
+    // would later fire on a position that is no longer the
     // computer's turn — and play a move there. The original code
     // had no cancellation, so that race could corrupt a game.
+    // (Reset never cancels: while the computer thinks, Reset does
+    // nothing — see openResetConfirm.)
     this.computerTimers = [];
 
     this.listeners = new Set();
@@ -115,9 +117,10 @@ export class ChessGame {
   // definition of "the player may not act right now". Undo is the
   // deliberate exception — it has its own guard, because undoing
   // after checkmate must still work (it reopens the game).
+  // Only White is human, so Black's turn is blocked.
   isInputBlocked() {
-    return this.over || this.thinking || this.engineState.turn !== "w" ||
-           !!this.pendingPromo || this.resetConfirmOpen;
+    if (this.over || this.thinking || !!this.pendingPromo || this.resetConfirmOpen) return true;
+    return this.engineState.turn !== "w";
   }
 
   setStatus(main, sub) {
@@ -127,12 +130,31 @@ export class ChessGame {
 
   // The end-of-game message for a gameResult(), in the current
   // language. Kept separate so a language switch can re-say it.
+  // Checkmate names the winner: you, or the computer.
+  // Draws are the same either way.
   resultMessage(res) {
     if (res.result === "1-0") return this.t("youWin");
     if (res.result === "0-1") return this.t("computerWins");
     return this.t(res.reason === "stalemate" ? "drawStalemate" :
                  res.reason === "fifty" ? "drawFifty" :
                  res.reason === "material" ? "drawMaterial" : "drawRepetition");
+  }
+
+  // The status line for the side to move, in the current language:
+  // White is "you" and Black is the computer thinking, with a
+  // check variant for your turn. Every place that says whose turn
+  // it is goes through here, so the wording can never disagree.
+  turnStatus() {
+    const st = this.engineState;
+    if (st.turn === "b") return this.t("computerTurn");
+    return inCheck(st.board, "w") ? this.t("yourTurnCheck") : this.t("yourTurn");
+  }
+
+  // The hint's second status line, re-said in the current
+  // language: the hint is always White's.
+  hintSubText() {
+    if (!this.hintMove || !this.hintSan) return "";
+    return this.t("hintText")(this.hintSan, this.hintFromTo);
   }
 
   // Re-say the status line in the current language after a switch:
@@ -145,10 +167,7 @@ export class ChessGame {
       this.setStatus(this.resultMessage(this.resultInfo), "");
       return;
     }
-    const main = this.engineState.turn === "b" ? this.t("computerTurn")
-               : inCheck(this.engineState.board, "w") ? this.t("yourTurnCheck") : this.t("yourTurn");
-    const sub = (this.hintMove && this.hintSan) ? this.t("hintText")(this.hintSan, this.hintFromTo) : "";
-    this.setStatus(main, sub);
+    this.setStatus(this.turnStatus(), this.hintSubText());
   }
 
   // ---------- Starting over ----------
@@ -169,7 +188,8 @@ export class ChessGame {
     this.capturedByWhite = []; this.capturedByBlack = [];
     this.dragFrom = -1; this.dragHover = -1;
     this.resetConfirmOpen = false;
-    this.setStatus(this.t("yourTurn"), this.t("gameStarted"));
+    // White moves first; you are White.
+    this.setStatus(this.turnStatus(), this.t("gameStarted"));
     this.notify();
   }
 
@@ -201,11 +221,12 @@ export class ChessGame {
     }
     this.notify();
     if (res) { this.finishGame(res); return; }
+    // Black's turn starts a computer reply.
     if (st.turn === "b") {
       this.setStatus(this.t("computerTurn"), "");
       this.computerMoveSoon();
     } else {
-      this.setStatus(inCheck(st.board, "w") ? this.t("yourTurnCheck") : this.t("yourTurn"), "");
+      this.setStatus(this.turnStatus(), "");
     }
     this.notify();
   }
@@ -288,9 +309,13 @@ export class ChessGame {
     // Tapping a highlighted target square makes the move.
     if (this.tryMoveSelectedTo(sq)) return true;
     const p = this.engineState.board[sq];
-    if (p && p[0] === "w") {
+    // The selectable pieces are the side to move's: White's, since
+    // only White is human (the guard above already stopped
+    // Black's turn).
+    const side = this.engineState.turn;
+    if (p && p[0] === side) {
       this.selected = sq;
-      this.selectedMoves = legalMoves(this.engineState, "w").filter((m) => m.from === sq);
+      this.selectedMoves = legalMoves(this.engineState, side).filter((m) => m.from === sq);
       this.hintMove = null;
     } else {
       this.selected = -1; this.selectedMoves = [];
@@ -329,9 +354,10 @@ export class ChessGame {
 
   // ---------- Undo ----------
   // Undo takes back a full round (computer's reply + your move),
-  // so it's your turn again with the position as it was. Deliberately
-  // NOT gated on `over`: undoing after checkmate is how a finished
-  // game reopens, so only a running computer move blocks it.
+  // so it's your turn again with the position as it was.
+  // Deliberately NOT gated on `over`: undoing after checkmate is
+  // how a finished game reopens, so only a running computer move
+  // blocks it.
   undoRound() {
     const st = this.engineState;
     if (!st.history.length) return;
@@ -341,8 +367,10 @@ export class ChessGame {
     // be safe at any moment, so the pending reply is cancelled
     // rather than left to fire on the rewound position.)
     this.cancelComputerMove();
-    let steps = st.turn === "w" ? 2 : 1;   // normally undo 2 plies
-    steps = Math.min(steps, st.history.length);
+    // Normally 2 plies, so it is your turn again — 1 ply when it
+    // is somehow the computer's turn, e.g. undo pressed right
+    // after your move was played but before the reply arrived.
+    const steps = Math.min(st.turn === "w" ? 2 : 1, st.history.length);
     for (let i = 0; i < steps; i++) {
       const undo = st.history[st.history.length - 1];
       const m = undo.move;
@@ -360,7 +388,7 @@ export class ChessGame {
     this.selected = -1; this.selectedMoves = []; this.hintMove = null;
     this.hintSan = null; this.hintFromTo = null;
     this.lastMove = null;
-    this.setStatus(this.t("yourTurn"), this.t("undone"));
+    this.setStatus(this.turnStatus(), this.t("undone"));
     this.notify();
   }
   // Helper for undoRound: remove the captured piece from the right
@@ -377,36 +405,40 @@ export class ChessGame {
   }
 
   // ---------- Hint ----------
-  // Best move for the PLAYER (always White), on White's turn only.
-  // The hint is worked out after a short delay, and only ever shown
-  // for the exact position the player asked about.
+  // Best move for the player (White): the hint is worked out after
+  // a short delay, and only ever shown for the exact position the
+  // player asked about.
   requestHint() {
     const st = this.engineState;
-    if (this.over || this.thinking || st.turn !== "w") return;
+    // Black's turn belongs to the computer, so there is nothing
+    // to hint then; the hint is White's only.
+    if (this.over || this.thinking) return;
+    if (st.turn !== "w") return;
+    const side = st.turn;
     this.hintsUsed += 1;
     // Remember the exact position the player asked about, so a
-    // hint is only ever shown for that position, on the player's
-    // (White's) turn.
+    // hint is only ever shown for that position, on the asking
+    // side's turn.
     const askedKey = positionKey(st);
-    this.setStatus(this.t("yourTurn"), "");
+    this.setStatus(this.turnStatus(), "");
     this.notify();
     setTimeout(() => {
       // The position changed while the hint was being worked
       // out (a move was played, or the game was undone or
       // restarted): drop the hint rather than show a move that
       // belongs to a different position or to the other side.
-      if (this.over || st.turn !== "w" || positionKey(st) !== askedKey) return;
+      if (this.over || st.turn !== side || positionKey(st) !== askedKey) return;
       const m = bestHintMove(st);
       if (!m) return;
-      // Final guard: only ever highlight one of the player's
-      // own white pieces, and say so in words as well.
+      // Final guard: only ever highlight one of the asking
+      // side's own pieces, and say so in words as well.
       const piece = st.board[m.from];
-      if (!piece || piece[0] !== "w") return;
+      if (!piece || piece[0] !== side) return;
       this.hintMove = { from: m.from, to: m.to };
       const san = toSAN(st, m);
       this.hintSan = san;
       this.hintFromTo = squareName(m.from) + " → " + squareName(m.to);
-      this.setStatus(this.t("yourTurn"), this.t("hintText")(this.hintSan, this.hintFromTo));
+      this.setStatus(this.turnStatus(), this.hintSubText());
       this.notify();
     }, CONFIG.HINT_DELAY_MS);
   }
@@ -430,7 +462,7 @@ export class ChessGame {
   toggleSound() {
     this.sound = !this.sound;
     // No notify: the sound switch has no rendered state of its
-    // own — main flips the button's icon classes directly.
+    // own — main flips the button's aria-pressed directly.
   }
 
   // The level applies from the computer's next move (it only
@@ -440,7 +472,7 @@ export class ChessGame {
     this.level = key;
     const name = I18N[this.lang][key];
     this.setStatus(
-      this.engineState && this.engineState.turn === "w" && !this.over ? this.t("yourTurn") : this.statusMain,
+      !this.over ? this.turnStatus() : this.statusMain,
       this.t("levelNow")(name)
     );
     this.notify();
@@ -454,11 +486,10 @@ export class ChessGame {
   // clocks and hints. No, or a tap on the dimmed backdrop, leaves
   // the game completely untouched.
   openResetConfirm() {
-    if (this.resetConfirmOpen) return;
-    // Asking to reset stops the computer mid-thought: the reply it
-    // was about to play belongs to the game being reset, and the
-    // clocks pause while the dialog is up in any case.
-    this.cancelComputerMove();
+    // While the computer is thinking, Reset does nothing: the
+    // reply it is about to play belongs to the game being reset,
+    // and the dialog must not open on top of a move in flight.
+    if (this.thinking || this.resetConfirmOpen) return;
     this.resetConfirmOpen = true;
     this.notify();
   }

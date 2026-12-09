@@ -1,7 +1,7 @@
 # Chess
 
-Play White against the computer. The board and the rules are the same at
-every level — only the computer's thinking changes:
+You play White against the computer. The board and the rules are
+the same at every level — only the computer's thinking changes:
 
 - **Easy** — looks 1 move ahead, often picks a weaker move on purpose
 - **Medium** — looks 2 moves ahead, rarely slips
@@ -12,11 +12,18 @@ Full rules: castling, en passant, promotion (with a piece chooser),
 check, checkmate, stalemate, threefold repetition, the fifty-move rule
 and insufficient-material draws. Also: per-side clocks, captured-pieces
 rows next to each side — the computer's above the Computer bar, yours
-below the You bar — each with its material lead, New game, Undo (a full round),
-Hint (your next best move as White — never the computer's), Flip board,
-Reset with an in-page confirmation, a globe menu for English / 中文
-(remembered across visits), drag-and-drop and click-to-move, piece-name
-popups on hover, and sound with mute. The board is flat 2D only — the
+below the You bar — each with its material lead and a "None yet"
+placeholder until its first capture, Undo, Hint, Flip board, Reset
+with an in-page confirmation, a globe menu for English / 中文
+(remembered across visits), drag-and-drop and click-to-move,
+piece-name popups on hover, and sound with mute. The pieces are
+black-and-white Staunton photographs cut from a checkerboard
+(`assets/*.png`); the kings stand 8px shorter than full height and
+every piece is lifted 7px off its square's baseline. Moves sound
+like wood on wood — a filtered-noise click plus a low thump — with
+a heavier thock for captures and a chime on top for check and
+checkmate. The sound and language buttons reuse the Cross Math
+game's blue speaker and globe. The board is flat 2D only — the
 3D / 2D view toggle was removed on Dec 4, 2026.
 
 Live site: https://jeffxiao.github.io/chess-game/
@@ -53,8 +60,8 @@ pointed at it — see "Tests" below. The browser binary is
 Playwright's cached Chromium
 (`~/.cache/ms-playwright/chromium-1200/chrome-linux64/chrome`);
 override it with `PLAYWRIGHT_CHROMIUM_PATH` if yours lives
-elsewhere. Results at the last full run (Dec 5, 2026):
-**71 unit tests passing**, **17/17 harness checks passing**.
+elsewhere. Results at the last full run (Dec 9, 2026):
+**72 unit tests passing**, **21/21 harness checks passing**.
 
 ## Layout
 
@@ -65,14 +72,14 @@ by kind; ES modules split by concern; one frozen config; one state owner):
 | --- | --- |
 | `index.html` | Structure only. Links `css/game.css`, loads `js/main.js` as a module. |
 | `css/game.css` | All styling, including the light/dark palettes. |
-| `assets/icons/sprite.svg` | One `<symbol>` per icon (globe, reset, undo, hint, flip, new, sound-on, sound-off), `viewBox="0 0 24 24"`, `fill="currentColor"`, referenced with `<use>`. |
-| `js/config.js` | The one frozen `CONFIG`: every magic number, named (search caps, levels, timing, drag threshold, sound frequencies, storage key). |
+| `assets/*.png` | The twelve checkerboard piece images (`white-*` / `black-*-transparent.png`), cut from a checkerboard photograph; both knights face right, never mirrored. Referenced by `view.pieceImg` and by the title / label images in `index.html`. |
+| `js/config.js` | The one frozen `CONFIG`: every magic number, named (search caps, levels, timing, drag threshold, thock sound parameters, storage key). |
 | `js/engine.js` | The pure chess engine — move generation, rules, evaluation, negamax + alpha-beta + quiescence search, difficulty levels, hint search, SAN. No DOM, no randomness except the injected `randomFn` of `chooseComputerMove`. |
-| `js/i18n.js` | English / Chinese strings, piece names and glyphs. |
-| `js/audio.js` | `AudioPlayer`: tiny WebAudio blips, no audio files. |
+| `js/i18n.js` | English / Chinese strings, piece names and piece file names. |
+| `js/audio.js` | `AudioPlayer`: the wooden move thock (band-passed noise click + low thump + mid resonance), built with WebAudio — no audio files. |
 | `js/state.js` | `ChessGame`, the one state owner: every action (new game, move, undo, hint, reset, language, flip, sound) goes through it, with one `isInputBlocked()` guard and `subscribe()` as the single render entry point. |
 | `js/drag.js` | `DragController`: an explicit state machine (`idle → pending → dragging → dropped/cancelled`). A finished drag consumes the click that follows it synchronously — never a flag cleared by a timer. |
-| `js/view.js` | Rendering only: surgical updates, DOM built with `createElement`/`textContent`, never `innerHTML` with dynamic content. |
+| `js/view.js` | Rendering only: surgical updates, DOM built with `createElement`/`textContent`, never `innerHTML` with dynamic content. Also owns `pieceImg` (the piece-image builder) and the player/captured labels. |
 | `js/main.js` | Wiring: one delegated listener per container, then the game starts. |
 | `tests/` | Unit tests + Playwright harness (see below). Test-only; never shipped. |
 
@@ -104,12 +111,17 @@ CHESS_URL=http://127.0.0.1:8901/index.html npm run test:harness
 
 It drives the served page for real: a fresh game at each difficulty,
 Hint, Undo, drag-and-drop, Reset (No leaves the game, Yes restarts it),
-language switch, Flip, a check that no 3D view button exists, and a
-narrow-phone overflow check — with zero console errors and zero failed
-requests.
+language switch, Flip, a check that no 3D view button exists, a check
+that no mode selector, share button or new-game button exists, the
+checkerboard piece images (all 32, with the kings' 8px trim and the
+7px lift measured), the Cross Math sound/language buttons (both
+speaker icons by `aria-pressed`, the EN code, the blue glyph), the
+captured trays' "None yet" placeholder inside the tray, and a
+narrow-phone overflow check — with zero console errors and zero
+failed requests.
 
-Results at the last full run (Dec 5, 2026): **71 unit tests passing**
-(60 engine + 11 state), **17/17 harness checks passing**.
+Results at the last full run (Dec 9, 2026): **72 unit tests passing**
+(60 engine + 12 state), **21/21 harness checks passing**.
 
 The checkmate path is covered at state level (`tests/state.test.mjs`,
 Fool's mate played move by move, ending with the "computer wins"
@@ -145,10 +157,12 @@ node --input-type=module -e "import { initialState, legalMoves } from './js/engi
 Useful entry points when tracing a bug: `legalMoves(st, color)` and
 `makeMove` / `unmakeMove` in `js/engine.js` (move generation and
 rules), `searchRoot` / `chooseComputerMove` in the same file (what
-the computer plays and why), and `ChessGame` in `js/state.js` (the
-one state owner — every action goes through it, and the computer's
-reply timer ids live there, so a stray reply after New game / Undo /
-Reset starts in that file).
+the computer plays and why), `bestHintMove` in the same file (the
+hint — it answers for White, the player, and verifies the piece
+belongs to White before returning it), and `ChessGame` in
+`js/state.js` (the one state owner — every action goes through it,
+and the computer's reply timer ids live there, so a stray reply
+after New game / Undo / Reset starts in that file).
 
 ### Debugging in Chrome DevTools
 
@@ -179,7 +193,7 @@ Reset starts in that file).
    shows whose turn it is.
 5. **Network** — every request should be a same-origin file
    (`index.html`, `css/game.css`, `js/*.js`,
-   `assets/icons/sprite.svg`); the game makes no `fetch`/XHR calls
+   `assets/*-transparent.png`); the game makes no `fetch`/XHR calls
    and loads nothing external, so any failed request is a real
    problem, not a flaky CDN.
 6. **Device toolbar** (the phone icon, or `Cmd+Shift+M`) — set the
@@ -200,13 +214,14 @@ covered), then fix the code until the suite is green again.
   if only the best move qualifies, it plays the best.
 - **Stale computer timers are cancelled and guarded.** The original
   scheduled the computer's reply with nested `setTimeout`s and never
-  cancelled them. Hitting New game, Undo or Reset inside the ~380 ms
+  cancelled them. Hitting New game or Undo inside the ~380 ms
   thinking pause left a timer that later played a move on the new
   position — as the side to move, i.e. a move the player never made.
   Now `ChessGame` tracks the timer ids, cancels them on new game /
-  undo / reset, and a timer that does fire checks `!over &&
-  turn === "b"` before playing. Undo and Reset also stop a computer
-  reply still waiting, instead of refusing while it thinks.
+  undo, and a timer that does fire checks `!over &&
+  turn === "b"` before playing. (Reset is the exception: while the
+  computer thinks, Reset does nothing at all — the dialog must not
+  open on top of a move in flight — so it never needs to cancel.)
 - **The 3D view toggle was removed (Dec 4, 2026).** Jeff asked for it
   to go, so the "3D" button, the tilted-board CSS, the view state and
   `applyView`/`toggleView`, the 3D-only `elementFromPoint` branch in
@@ -221,18 +236,67 @@ covered), then fix the code until the suite is green again.
   Computer bar — easier to view at a glance. The single two-row
   panel below the board was split into two one-row panels: the
   computer's row above the Computer bar, yours below the You bar.
-  Element ids, i18n keys and render wiring are unchanged; only the
-  markup order and one spacing class (`captured-above`) moved.
+  Each row is labelled by id (`capturedTopLabel` /
+  `capturedBottomLabel`, set by `applyPlayerLabels`), and the
+  "None yet" placeholder is a span inside the tray itself.
 - **Captured panels have a pale tan ground (Dec 4, 2026).**
   Jeff could barely see the white pieces on the pale panel, so both
   panels now use `#ecdcbd` in light mode (`#e2cfab` in dark mode),
   with a softened matching border and dark-brown labels, "None yet"
-  text and material scores; the white glyphs keep their dark
-  outline shadow and the black glyphs get only a faint pale
-  shadow. Two earlier tries were too dark: dark wood-brown
+  text and material scores; the white pieces carry their dark
+  drop-shadow and the black pieces a faint pale one, so both
+  colours read. Two earlier tries were too dark: dark wood-brown
   `#54432e` (pushed as `19b4e70c`, then superseded) and tan brown
   `#cfa873` (never pushed). CSS only — no markup or game logic
   changed.
+- **Two-player mode and the Share button were removed (Dec 9, 2026).**
+  The Dec 7 share + two-player build was never pushed, and the
+  artifact — the game Jeff actually plays — never had either, so
+  the port drops them outright rather than carrying them forward:
+  no mode selector, no Share icon, no toast, no New game icon
+  (Reset is the restart), no `setMode`, no two-player strings or
+  branches in state, view or the tests. The hint is White's only
+  again (`bestHintMove` answers for the side to move, which is
+  always White here), Undo always takes back a full round, and
+  checkmate names you or the computer. Both the unit suite and
+  the harness lock the removal in.
+- **Checkerboard PNG pieces (Dec 9, 2026).** The board, captured
+  trays, drag ghost and promotion chooser all render the same
+  twelve black-and-white Staunton photographs cut from a
+  checkerboard (`assets/*-transparent.png`), through one
+  `view.pieceImg` helper — no Unicode glyphs anywhere any more,
+  and the icon sprite is deleted. Proportions come from the
+  artwork itself (king 1.00, queen 0.82, bishop 0.78, knight
+  0.75, rook 0.72, pawn 0.60 of the king's height); the kings
+  carry an 8px trim (`--trim`) and every piece is lifted 7px
+  (`translateY(-7px)`) off the shared baseline. Both knights
+  face right — the images are never mirrored.
+- **Wooden thock move sound (Dec 9, 2026).** The old 440 Hz blips
+  are replaced by the artifact's thock: three WebAudio layers
+  starting together — a band-passed noise click (1700 Hz, Q 0.9),
+  a low sine thump dropping 190 → 72 Hz, and a quiet triangle
+  body resonance (430 → 260 Hz). Captures land heavier
+  (strength 1.15); check and checkmate add the same sine chimes
+  as before on top of the thock. All parameters live in `CONFIG`.
+- **Sound + language buttons reuse the Cross Math styling
+  (Dec 9, 2026).** Both buttons are the Cross Math game's exact
+  blue (`--sort-ink`, #3355c4 / #93aef5), 20px icons, 8px/10px
+  padding: the sound button holds both speaker SVGs inline and
+  swaps them by `aria-pressed`; the language button holds the
+  globe inline plus the EN / 中文 code. Undo, Hint and Flip are
+  the artifact's text glyphs (↩ 💡 ⇅); Reset is an inline SVG.
+- **Reset while thinking does nothing (Dec 9, 2026).** The
+  artifact's `openResetConfirm` is a no-op while the computer
+  thinks, so the port matches it: tapping Reset during the
+  thinking pause leaves the game untouched instead of cancelling
+  the reply and opening the dialog. The harness and state tests
+  wait for the reply before resetting.
+- **Level change re-says the turn status (Dec 9, 2026).** The
+  artifact's level handler re-says the full turn status
+  (including the in-check variant) when the game is live, so
+  `setLevel` does the same instead of the split's plain
+  "Your turn" on White's turn; after checkmate it keeps the
+  result line.
 - **Clock ticks notify as `"clock"`.** A full render every second
   would dismiss the piece-name tooltip; ticks refresh the clock
   readouts only.
@@ -240,7 +304,7 @@ covered), then fix the code until the suite is green again.
   only; the one stored preference is the language code, validated
   against the language tables.
 
-## Security review (Dec 4, 2026)
+## Security review (Dec 9, 2026)
 
 Walked against the skill's checklist; findings:
 
@@ -252,17 +316,21 @@ Walked against the skill's checklist; findings:
 - **Bound work:** engine search depth is capped by level (max 4) plus
   a quiescence ply cap of 6 (`CONFIG.QSEARCH_MAX_PLY`); the hint
   search runs at depth 3 (`CONFIG.HINT_DEPTH`). No user-controlled
-  size drives a loop, a solve or a render.
+  size drives a loop, a solve or a render. The thock's noise buffer
+  is a fixed 0.09 s (`CONFIG.THOCK_CLICK_DUR`), sized from the
+  audio sample rate — no input controls its length.
 - **No injection paths:** no `innerHTML`, `eval`/`Function`,
   `document.write` or dynamic URLs anywhere in the shipped code
   (verified by grep). All dynamic DOM is built with
-  `createElement`/`textContent`; SAN strings and piece glyphs are
-  generated from the engine's own constants, never parsed as markup.
-  The only `style.setProperty` uses are the drag ghost's and the
-  tooltip's genuinely dynamic coordinates.
+  `createElement`/`textContent`; SAN strings are generated from
+  the engine's own constants, never parsed as markup; piece image
+  `src` values are built only from the piece's colour/letter and
+  the fixed `PIECE_FILES` table, never from user input. The only
+  `style.setProperty` uses are the drag ghost's and the tooltip's
+  genuinely dynamic coordinates.
 - **No network:** the game makes no `fetch`/XHR calls and loads no
-  external resources — the icon sprite is a same-origin relative
-  file. It works fully offline once served.
+  external resources — the twelve piece PNGs are same-origin
+  relative files. It works fully offline once served.
 - **No secrets** in source, tests or committed files (verified by
   grep). No API keys, tokens or passwords exist anywhere in the repo.
 - **Dependencies:** the game itself has **zero runtime dependencies**.
@@ -272,9 +340,11 @@ Walked against the skill's checklist; findings:
 - **Local artifacts:** `.gitignore` covers `node_modules/`,
   `tests/node_modules/`, `.DS_Store` and `*.log`. Nothing else local
   is generated by the game (no `dist/`, no build output).
-- **External review:** none requested for this change; the change is a
-  refactor of an existing game with no new network, storage or
-  permission surface. Offered as an option if Jeff wants one.
+- **External review:** none requested for this change; the change
+  ports an existing game and removes surface (the share action and
+  its clipboard access, the mode selector) rather than adding any
+  new network, storage or permission. Offered as an option if Jeff
+  wants one.
 
 ## Browser support
 

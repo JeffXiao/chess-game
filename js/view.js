@@ -16,7 +16,28 @@
 
 import { CONFIG } from "./config.js";
 import { VALUES, squareName, inCheck, findKing } from "./engine.js";
-import { I18N, GLYPHS, pieceLabel } from "./i18n.js";
+import { I18N, PIECE_FILES, pieceLabel } from "./i18n.js";
+
+// Build a piece image: the checkerboard black-and-white PNG for
+// `color` ("w"/"b") and `letter` ("K"/"Q"/"R"/"B"/"N"/"P").
+// `cls` adds one more class (the board squares pass "piece").
+// The src is built only from the engine's own constants and the
+// fixed PIECE_FILES table — never from user input — so it can
+// never point anywhere but at the game's own assets. The pc-*
+// class sets the piece's height share (--ph, and --trim for
+// kings), so board, captured trays, drag ghost and promotion
+// chooser all share one set of proportions. The knight images are
+// used as they are: in this set both knights face right.
+export function pieceImg(color, letter, cls) {
+  const img = document.createElement("img");
+  img.className = "piece-img pc-" + letter.toLowerCase() + (cls ? " " + cls : "");
+  img.src = "assets/" + (color === "w" ? "white" : "black") +
+            "-" + PIECE_FILES[letter] + "-transparent.png";
+  img.alt = "";
+  img.setAttribute("aria-hidden", "true");
+  img.draggable = false;
+  return img;
+}
 
 // Map a display position (0..63, top-left first) to a board
 // square, honouring the flip setting.
@@ -37,14 +58,16 @@ export function collectElements() {
     clockWhite: $("clockWhite"), clockBlack: $("clockBlack"),
     capturedByWhite: $("capturedByWhite"), capturedByBlack: $("capturedByBlack"),
     diffWhite: $("diffWhite"), diffBlack: $("diffBlack"),
-    noneWhite: $("noneWhite"), noneBlack: $("noneBlack"),
+    capturedTopLabel: $("capturedTopLabel"), capturedBottomLabel: $("capturedBottomLabel"),
+    topWhoLabel: $("topWhoLabel"), bottomWhoLabel: $("bottomWhoLabel"),
+    thinkingLabel: $("thinkingLabel"), langCode: $("langCode"),
     promoOverlay: $("promoOverlay"), promoChoices: $("promoChoices"),
     undoBtn: $("undoBtn"), langBtn: $("langBtn"),
     boardFrame: document.querySelector(".board-frame"),
     langMenu: $("langMenu"), resetOverlay: $("resetOverlay"),
     gameTimer: $("gameTimer"), hintsCount: $("hintsCount"),
     pieceTooltip: $("pieceTooltip"),
-    soundBtn: $("soundBtn"), newBtn: $("newBtn"), resetBtn: $("resetBtn"),
+    soundBtn: $("soundBtn"), resetBtn: $("resetBtn"),
     hintBtn: $("hintBtn"), flipBtn: $("flipBtn"),
     resetYesBtn: $("resetYesBtn"), resetNoBtn: $("resetNoBtn"),
     levels: document.querySelector(".levels")
@@ -105,15 +128,12 @@ export function setStatus(els, main, sub) {
 // Rebuild one square's children only when its contents changed.
 // The signature (piece + coordinates) is kept in a data attribute,
 // so a render that changes nothing costs one string compare.
-function syncSquareChildren(cell, piece, pieceClass, rankCoord, fileCoord) {
+function syncSquareChildren(cell, piece, rankCoord, fileCoord) {
   const sig = (piece || "") + "|" + (rankCoord || "") + "|" + (fileCoord || "");
   if (cell.dataset.sig === sig) return;
   cell.textContent = "";
   if (piece) {
-    const span = document.createElement("span");
-    span.className = "piece " + pieceClass;
-    span.textContent = GLYPHS[piece];
-    cell.appendChild(span);
+    cell.appendChild(pieceImg(piece[0], piece[1], "piece"));
   }
   // Coordinates on the edge squares only (a-file and rank 1 row
   // as displayed), like a real board.
@@ -160,8 +180,7 @@ export function render(game, els) {
     if (cell.className !== cls) cell.className = cls;
     syncSquareChildren(
       cell,
-      p ? p[1] : null,
-      p ? (p[0] === "w" ? "piece-w" : "piece-b") : null,
+      p || null,
       c === (game.flipped ? 7 : 0) ? String(8 - r) : null,
       r === (game.flipped ? 0 : 7) ? "abcdefgh"[c] : null
     );
@@ -189,39 +208,44 @@ function materialOf(list) {
   return list.reduce((sum, p) => sum + VALUES[p], 0);
 }
 
-// Captured pieces in the panel below the board, strongest first,
-// as glyphs in each row's tray; the material lead (+n) beside the
-// tray that is ahead. Rebuilt only when the captured lists change.
+// Captured pieces in the panel next to each side, strongest first,
+// as piece images in each row's tray; the material lead (+n) beside
+// the tray that is ahead. Rebuilt only when the captured lists change.
 // A row with nothing captured yet shows its "None yet" placeholder
-// instead of an empty tray, so the panel never looks broken at the
-// start of a game. New game and Undo clear the lists (state.js),
-// so the placeholders come back on their own — nothing here needs
-// to know about a restart.
+// inside the tray instead of an empty one, so the panel never looks
+// broken at the start of a game. New game and Undo clear the lists
+// (state.js), so the placeholders come back on their own — nothing
+// here needs to know about a restart.
 export function renderCaptured(game, els) {
-  const sig = game.capturedByWhite.join(",") + "/" + game.capturedByBlack.join(",");
+  // The language is part of the signature: the "None yet"
+  // placeholder is translated text, so a language switch must
+  // rebuild the tray just as a capture does.
+  const sig = game.lang + "|" + game.capturedByWhite.join(",") + "/" + game.capturedByBlack.join(",");
   if (els.capturedByWhite.dataset.sig !== sig) {
-    rebuildCapturedTray(els.capturedByWhite, game.capturedByWhite, "cap-b");
-    rebuildCapturedTray(els.capturedByBlack, game.capturedByBlack, "cap-w");
+    // `color` is the colour OF the captured pieces: White's tray
+    // holds black pieces, Black's tray holds white ones.
+    rebuildCapturedTray(els.capturedByWhite, game.capturedByWhite, "b", game);
+    rebuildCapturedTray(els.capturedByBlack, game.capturedByBlack, "w", game);
     els.capturedByWhite.dataset.sig = sig;
     els.capturedByBlack.dataset.sig = sig;
   }
-  // The placeholder is the row's empty state: shown only while its
-  // tray holds nothing, hidden as soon as the first piece lands.
-  if (els.noneWhite) els.noneWhite.classList.toggle("hidden", game.capturedByWhite.length > 0);
-  if (els.noneBlack) els.noneBlack.classList.toggle("hidden", game.capturedByBlack.length > 0);
   const diff = (materialOf(game.capturedByWhite) - materialOf(game.capturedByBlack)) / 100;
   const whiteText = diff > 0 ? "+" + diff : "";
   const blackText = diff < 0 ? "+" + (-diff) : "";
   if (els.diffWhite.textContent !== whiteText) els.diffWhite.textContent = whiteText;
   if (els.diffBlack.textContent !== blackText) els.diffBlack.textContent = blackText;
 }
-function rebuildCapturedTray(el, list, colorClass) {
+function rebuildCapturedTray(el, list, color, game) {
   el.textContent = "";
+  if (!list.length) {
+    const none = document.createElement("span");
+    none.className = "cap-none";
+    none.textContent = game.t("noCapturesYet");
+    el.appendChild(none);
+    return;
+  }
   list.slice().sort((a, b) => VALUES[b] - VALUES[a]).forEach((p) => {
-    const span = document.createElement("span");
-    span.className = colorClass;
-    span.textContent = GLYPHS[p];
-    el.appendChild(span);
+    el.appendChild(pieceImg(color, p));
   });
 }
 
@@ -256,6 +280,18 @@ export function resultMessage(game, res) {
 }
 
 // ---------- Language ----------
+// The player bars and captured rows are named with ids, not
+// data-i18n keys, so a language switch re-says them here:
+// "Computer" / "You" and "Captured by computer" /
+// "Captured by you".
+export function applyPlayerLabels(game, els) {
+  if (!els.topWhoLabel) return; // called from applyLang during init
+  els.topWhoLabel.textContent = game.t("computer");
+  els.bottomWhoLabel.textContent = game.t("you");
+  els.capturedTopLabel.textContent = game.t("capturedByComputer");
+  els.capturedBottomLabel.textContent = game.t("capturedByYou");
+}
+
 export function applyLang(game, els) {
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
@@ -267,6 +303,9 @@ export function applyLang(game, els) {
     b.setAttribute("aria-checked", b.dataset.lang === game.lang ? "true" : "false");
   });
   document.documentElement.lang = game.lang === "en" ? "en" : "zh";
+  // The globe button's code follows the language: EN / 中文.
+  if (els.langCode) els.langCode.textContent = game.lang === "zh" ? "中文" : "EN";
+  applyPlayerLabels(game, els);
 }
 
 // Re-say the status line in the new language after a switch:
@@ -294,17 +333,21 @@ export function refreshUndoBtn(game, els) {
 // main can find it without a module-level mutable variable.
 const promoCallbacks = new WeakMap();
 
-export function openPromo(els, promos, onChoose) {
+export function openPromo(game, els, promos, onChoose) {
   const sig = promos.map((m) => m.promo).join(",");
   // Rebuild only when a different promotion set arrives (e.g. a
   // second pawn promoting while the chooser is already open).
   if (els.promoOverlay.classList.contains("open") && els.promoChoices.dataset.sig === sig) return;
   const box = els.promoChoices;
   box.textContent = "";
+  // The chooser shows the promoting side's own colour — the side
+  // to move is the promoter, since the move hasn't been played yet
+  // (the player's pawn promotes to a white piece).
+  const color = game.engineState.turn;
   promos.forEach((m) => {
     const b = document.createElement("button");
-    b.textContent = GLYPHS[m.promo];
-    b.setAttribute("aria-label", "Promote to " + m.promo);
+    b.appendChild(pieceImg(color, m.promo));
+    b.setAttribute("aria-label", game.t("promoteTo") + " " + pieceLabel(game.lang, color + m.promo));
     b.dataset.promo = m.promo;
     box.appendChild(b);
   });

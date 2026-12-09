@@ -54,6 +54,14 @@ async function playMove(page, from, to) {
   );
 }
 
+// Restart the game the way the player does: Reset, then Yes in the
+// confirmation dialog. (There is no New game button any more.)
+async function resetGame(page) {
+  await page.click("#resetBtn");
+  await page.waitForSelector("#resetOverlay.open", { timeout: 5000 });
+  await page.click("#resetYesBtn");
+}
+
 async function capturedPanelText(page) {
   // Two one-row panels now — the computer's above the Computer bar,
   // yours below the You bar — so combine their text.
@@ -65,9 +73,11 @@ async function capturedPanelText(page) {
 }
 
 // A piece of the given colour on a square, e.g. pieceOn(page, 36, "w")
-// is the white pawn that just played e2 -> e4.
+// is the white pawn that just played e2 -> e4. Squares hold piece
+// <img>s now, so the colour is read from the image file name.
 async function pieceOn(page, square, colour) {
-  return page.locator(`${sq(square)} .piece-${colour}`).count();
+  const prefix = colour === "w" ? "white-" : "black-";
+  return page.locator(`${sq(square)} img.piece-img[src*="${prefix}"]`).count();
 }
 
 const browser = await chromium.launch({ executablePath: CHROMIUM });
@@ -86,14 +96,106 @@ await check("page loads with 64 squares and 32 pieces", async () => {
   assert.equal(await page.title(), "Chess");
   assert.equal(await page.locator(".sq").count(), 64);
   assert.equal(await page.locator(".sq .piece").count(), 32);
+  assert.equal(await page.locator(".sq .piece-img").count(), 32);
   assert.equal(consoleErrors.length, 0, `console errors: ${consoleErrors.join("; ")}`);
   assert.equal(failedRequests.length, 0, `failed requests: ${failedRequests.join("; ")}`);
+});
+
+await check("no mode selector, share, or new-game button (Dec 9, 2026)", async () => {
+  // The game is vs Computer only now: the Dec 7 mode selector,
+  // share button and new-game button are all gone — Reset is the
+  // restart, and there is no toast element left either.
+  assert.equal(await page.locator(".modes").count(), 0);
+  assert.equal(await page.locator(".mode-btn").count(), 0);
+  assert.equal(await page.locator("#shareBtn").count(), 0);
+  assert.equal(await page.locator("#newBtn").count(), 0);
+  assert.equal(await page.locator(".toast").count(), 0);
+  assert.equal(await page.locator("#toast").count(), 0);
+  // The difficulty pills stay: the computer still needs a level.
+  assert.equal(await page.locator(".level-btn").count(), 4);
+  assert.equal(await page.locator("#levelsRow").count(), 1);
+});
+
+await check("pieces are checkerboard PNG images, kings shorter, lifted 7px", async () => {
+  // Every board piece is an <img> from the checker set — 2 kings,
+  // 2 queens, 4 bishops, 4 knights, 4 rooks, 16 pawns — and no
+  // glyph text remains on the board.
+  const counts = await page.evaluate(() => {
+    const out = {};
+    for (const img of document.querySelectorAll(".sq .piece-img")) {
+      const m = img.getAttribute("src")?.match(/(white|black)-(king|queen|rook|bishop|knight|pawn)-transparent\.png$/);
+      if (!m) return { bad: img.getAttribute("src") };
+      out[m[2]] = (out[m[2]] || 0) + 1;
+    }
+    out.text = [...document.querySelectorAll(".sq .piece")].filter((el) => el.tagName !== "IMG").length;
+    return out;
+  });
+  assert.deepEqual(counts, { king: 2, queen: 2, bishop: 4, knight: 4, rook: 4, pawn: 16, text: 0 });
+  // Geometry: the king fills 94% of its square minus an 8px trim,
+  // and every piece stands on the shared baseline, 3% up plus a
+  // further 7px lift (translateY(-7px)). Each piece is measured
+  // against its own square.
+  const geo = await page.evaluate(() => {
+    const liftOf = (img) => {
+      const sq = img.closest(".sq").getBoundingClientRect();
+      const r = img.getBoundingClientRect();
+      return { sqH: sq.height, lift: sq.bottom - r.bottom, h: r.height };
+    };
+    const king = liftOf(document.querySelector(".sq img.pc-k"));
+    const pawn = liftOf(document.querySelector(".sq img.pc-p"));
+    return { kingH: king.h, sqH: king.sqH, kingLift: king.lift, pawnLift: pawn.lift };
+  });
+  assert.ok(Math.abs(geo.kingH - (0.94 * geo.sqH - 8)) < 2, `king height ${geo.kingH} vs ${0.94 * geo.sqH - 8}`);
+  assert.ok(Math.abs(geo.kingLift - (0.03 * geo.sqH + 7)) < 2, `king lift ${geo.kingLift}`);
+  assert.ok(Math.abs(geo.pawnLift - (0.03 * geo.sqH + 7)) < 2, `pawn lift ${geo.pawnLift}`);
+});
+
+await check("sound and language buttons use the Cross Math styling", async () => {
+  // The sound button holds both speaker SVGs inline and swaps
+  // them by aria-pressed; the language button holds the globe
+  // inline plus the EN code. Both glyphs are the Cross Math blue.
+  assert.equal(await page.locator("#soundBtn").getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#soundBtn svg.icon-sound-on").count(), 1);
+  assert.equal(await page.locator("#soundBtn svg.icon-sound-off").count(), 1);
+  assert.equal(await page.locator("#soundBtn svg use").count(), 0);
+  const soundColor = await page.evaluate(() => getComputedStyle(document.getElementById("soundBtn")).color);
+  assert.equal(soundColor, "rgb(51, 85, 196)"); // --sort-ink #3355c4
+  const vis = async (sel) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).display, sel);
+  assert.equal(await vis("#soundBtn .icon-sound-on"), "block");
+  assert.equal(await vis("#soundBtn .icon-sound-off"), "none");
+  await page.click("#soundBtn"); // mute
+  assert.equal(await page.locator("#soundBtn").getAttribute("aria-pressed"), "false");
+  assert.equal(await vis("#soundBtn .icon-sound-on"), "none");
+  assert.equal(await vis("#soundBtn .icon-sound-off"), "block");
+  await page.click("#soundBtn"); // sound back on for the other checks
+  assert.equal(await page.locator("#soundBtn").getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#langBtn svg use").count(), 0);
+  assert.equal(await page.locator("#langBtn .lang-code").count(), 1);
+  assert.equal(await page.textContent("#langCode"), "EN");
+  const langColor = await page.evaluate(() => getComputedStyle(document.getElementById("langBtn")).color);
+  assert.equal(langColor, "rgb(51, 85, 196)");
+});
+
+await check("captured trays start with a None yet placeholder inside the tray", async () => {
+  // The "None yet" placeholder is a span inside each tray (not a
+  // separate element beside it), and each row's label carries a
+  // small piece image.
+  for (const tray of ["#capturedByWhite", "#capturedByBlack"]) {
+    assert.equal(await page.locator(`${tray} .cap-none`).count(), 1);
+    assert.match(await page.textContent(`${tray} .cap-none`), /None yet/);
+    assert.equal(await page.locator(`${tray} .piece-img`).count(), 0);
+  }
+  assert.equal(await page.locator(".captured-who .label-piece").count(), 2);
+  assert.match(await page.textContent("#capturedTopLabel"), /Captured by computer/);
+  assert.match(await page.textContent("#capturedBottomLabel"), /Captured by you/);
+  assert.match(await page.textContent("#topWhoLabel"), /Computer/);
+  assert.match(await page.textContent("#bottomWhoLabel"), /You/);
 });
 
 for (const level of ["easy", "medium", "hard", "expert"]) {
   await check(`fresh ${level} game: e4 played, computer replies`, async () => {
     await page.click(`.level-btn[data-level="${level}"]`);
-    await page.click("#newBtn");
+    await resetGame(page);
     await playMove(page, 52, 36); // e2 -> e4
     // The pawn landed on e4 and the computer replied (32 pieces
     // still on the board — no capture yet).
@@ -103,18 +205,18 @@ for (const level of ["easy", "medium", "hard", "expert"]) {
 }
 
 await check("hint shows a White move, never the computer's", async () => {
-  await page.click("#newBtn");
+  await resetGame(page);
   await page.click("#hintBtn");
   await sleep(500);
   const sub = await page.textContent("#statusSub");
   assert.match(sub, /Hint/);
   // The hint highlight marks two squares (from and to) of a White piece.
   assert.ok((await page.locator(".sq.hintmark").count()) >= 1);
-  assert.ok((await page.locator(".sq.hintmark .piece-w").count()) >= 1);
+  assert.ok((await page.locator('.sq.hintmark img.piece-img[src*="white-"]').count()) >= 1);
 });
 
 await check("undo takes back the full round", async () => {
-  await page.click("#newBtn");
+  await resetGame(page);
   await playMove(page, 52, 36); // e4
   assert.equal(await pieceOn(page, 36, "w"), 1);
   await page.click("#undoBtn");
@@ -124,7 +226,7 @@ await check("undo takes back the full round", async () => {
 });
 
 await check("drag e2 pawn to e4 moves it", async () => {
-  await page.click("#newBtn");
+  await resetGame(page);
   const from = await page.locator(sq(52)).boundingBox();
   const to = await page.locator(sq(36)).boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -139,7 +241,7 @@ await check("drag e2 pawn to e4 moves it", async () => {
 });
 
 await check("reset asks first; No leaves the game, Yes restarts it", async () => {
-  await page.click("#newBtn");
+  await resetGame(page);
   await playMove(page, 52, 36); // e4
   await page.click("#resetBtn");
   assert.ok(await page.locator("#resetOverlay.open").count());
@@ -155,7 +257,9 @@ await check("reset asks first; No leaves the game, Yes restarts it", async () =>
 await check("language switch translates the whole game and back", async () => {
   await page.click("#langBtn");
   await page.click('#langMenu button[data-lang="zh"]');
-  // The heading keeps its ♞ glyph; only the words translate.
+  // The heading keeps its white-knight image; only the words translate.
+  assert.equal(await page.locator("h1 img.title-piece").count(), 1);
+  assert.ok((await page.locator("h1 img.title-piece").getAttribute("src"))?.includes("white-knight-transparent.png"));
   assert.match(await page.textContent("h1"), /国际象棋/);
   assert.match(await page.textContent("#status"), /轮到你走棋/);
   await page.click("#langBtn");
@@ -192,7 +296,7 @@ await check("captured panel replaces the MOVES tile, in both languages", async (
   // the captured-pieces panel shows two rows — what you have taken
   // and what the computer has taken — each with a "None yet"
   // placeholder until its first capture.
-  await page.click("#newBtn");
+  await resetGame(page);
   assert.equal(await page.locator(".moves-details").count(), 0);
   assert.equal(await page.locator("#moves").count(), 0);
   assert.ok(!(await page.textContent("body")).includes("Moves"));
@@ -236,7 +340,7 @@ await check("captured panel replaces the MOVES tile, in both languages", async (
   const panelZh = await capturedPanelText(page);
   assert.match(panelZh, /你吃掉的棋子/);
   assert.match(panelZh, /电脑吃掉的棋子/);
-  assert.match(panelZh, /还没有/);
+  assert.match(panelZh, /尚未吃子/);
   await page.click("#langBtn");
   await page.click('#langMenu button[data-lang="en"]');
   assert.match(await capturedPanelText(page), /Captured by you/);
@@ -256,7 +360,7 @@ await check("f3 + g4 line stays consistent (mate path is state-tested)", async (
   // here) opens the queen's diagonal for Qh4#. The checkmate path
   // itself — Fool's mate ending with the banner — is covered by
   // tests/state.test.mjs, which plays both sides move by move.
-  await page.click("#newBtn");
+  await resetGame(page);
   await playMove(page, 53, 45); // f2 -> f3
   await playMove(page, 54, 38); // g2 -> g4
   assert.equal(await pieceOn(page, 45, "w"), 1); // pawn on f3

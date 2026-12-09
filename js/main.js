@@ -6,9 +6,9 @@
 //   64 squares never get individual listeners), the level pill row
 //   delegates on .level-btn, and the promotion chooser delegates
 //   on [data-promo]. Everything else is a single button.
-// - The sound button toggles two sprite icons by class (never by
-//   swapping emoji text): the button carries `sound-on` or
-//   `sound-off`, and the stylesheet hides the icon that doesn't apply.
+// - The sound button toggles by aria-pressed (never by swapping
+//   emoji text): the button carries aria-pressed="true"/"false",
+//   and the stylesheet shows the matching speaker icon.
 // - The view registers once via game.subscribe(); after every
 //   state change the game notifies and the view renders — that is
 //   the render → refreshUndoBtn wiring (the Undo button's enabled
@@ -123,7 +123,6 @@ function init() {
   // Promotion chooser: one delegated listener on [data-promo].
   els.promoChoices.addEventListener("click", (ev) => handlePromoClick(els, ev));
 
-  els.newBtn.addEventListener("click", () => game.newGame());
   els.resetBtn.addEventListener("click", () => game.openResetConfirm());
   els.resetYesBtn.addEventListener("click", () => game.confirmReset());
   els.resetNoBtn.addEventListener("click", () => game.closeResetConfirm());
@@ -135,12 +134,11 @@ function init() {
   els.hintBtn.addEventListener("click", () => game.requestHint());
   els.flipBtn.addEventListener("click", () => game.toggleFlip());
 
-  // Sound: flip the switch, then flip which sprite icon shows.
-  // The button carries sound-on / sound-off; the stylesheet hides
-  // the icon that doesn't apply. Never emoji textContent.
+  // Sound: flip the switch, then flip which speaker icon shows.
+  // The button carries aria-pressed; the stylesheet hides the
+  // icon that doesn't apply. Never emoji textContent.
   function syncSoundIcon() {
-    els.soundBtn.classList.toggle("sound-on", game.sound);
-    els.soundBtn.classList.toggle("sound-off", !game.sound);
+    els.soundBtn.setAttribute("aria-pressed", String(game.sound));
   }
   els.soundBtn.addEventListener("click", () => {
     game.toggleSound();
@@ -191,7 +189,7 @@ function init() {
     if (kind === "clock") { renderClocks(game, els); return; }
     render(game, els);
     refreshUndoBtn(game, els);
-    if (game.pendingPromo) openPromo(els, game.pendingPromo, (m) => game.choosePromo(m));
+    if (game.pendingPromo) openPromo(game, els, game.pendingPromo, (m) => game.choosePromo(m));
     else closePromo(els);
   });
 
