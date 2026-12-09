@@ -150,6 +150,33 @@ await check("pieces are checkerboard PNG images, kings shorter, lifted 7px", asy
   assert.ok(Math.abs(geo.pawnLift - (0.03 * geo.sqH + 7)) < 2, `pawn lift ${geo.pawnLift}`);
 });
 
+await check("legal-move dots sit dead-centre in their squares (Dec 9, 2026)", async () => {
+  // Regression: the dot's ::after had no top/left offsets, so it
+  // took its static position and the square's align-items:
+  // flex-end (pieces stand on the baseline) dropped it to the
+  // bottom edge of the square. Select the e2 pawn and measure
+  // each dot's centre against its square's centre, from the
+  // ::after's computed top/left/transform.
+  await page.click(sq(52)); // select the e2 pawn: dots on e3, e4
+  assert.equal(await page.locator(".sq.legal").count(), 2);
+  const worst = await page.evaluate(() => {
+    let max = 0;
+    for (const el of document.querySelectorAll(".sq.legal")) {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el, "::after");
+      const w = parseFloat(cs.width), h = parseFloat(cs.height);
+      const top = parseFloat(cs.top), left = parseFloat(cs.left);
+      const m = cs.transform.match(/matrix\([^,]+,[^,]+,[^,]+,[^,]+,\s*([^,]+),\s*([^)]+)\)/);
+      const tx = m ? parseFloat(m[1]) : 0, ty = m ? parseFloat(m[2]) : 0;
+      const cx = r.left + left + tx + w / 2, cy = r.top + top + ty + h / 2;
+      max = Math.max(max, Math.abs(cx - (r.left + r.width / 2)), Math.abs(cy - (r.top + r.height / 2)));
+    }
+    return max;
+  });
+  assert.ok(worst < 1.5, `dot centre off by ${worst}px`);
+  await page.click(sq(52)); // deselect
+});
+
 await check("sound and language buttons use the Cross Math styling", async () => {
   // The sound button holds both speaker SVGs inline and swaps
   // them by aria-pressed; the language button holds the globe

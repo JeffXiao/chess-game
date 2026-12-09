@@ -315,9 +315,15 @@
         content: ""; position: absolute; inset: 0;
         background: var(--sq-hint); opacity: 0.55;
       }
-      /* Legal-move dot (quiet move) */
+      /* Legal-move dot (quiet move). The dot centres itself
+         explicitly (top/left 50% + translate): without offsets
+         an absolutely-positioned ::after takes its static
+         position, and the square's align-items: flex-end (pieces
+         stand on the baseline) would drop the dot to the bottom
+         edge of the square instead of the centre. */
       .sq.legal::after {
         content: ""; position: absolute;
+        top: 50%; left: 50%; transform: translate(-50%, -50%);
         width: 30%; height: 30%; border-radius: 50%;
         background: var(--dot);
         z-index: 2;
