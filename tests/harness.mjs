@@ -381,6 +381,79 @@ await check("flip board swaps the displayed orientation", async () => {
   await page.click("#flipBtn"); // back to normal for the next check
 });
 
+await check("flip swaps the player bars, captured rows and clocks too (Dec 9, 2026)", async () => {
+  // Jeff's bug: the flip button swapped the board but the names
+  // stayed put — "Computer" on top, "You" below, even with your
+  // (white) pieces on top. The fix moves each side's whole
+  // row-set (captured row + bar with name, clock and thinking
+  // dot) with the flip, so read the rows in DOM order, top first.
+  await resetGame(page);
+  const layout = () => page.evaluate(() => {
+    const bars = [...document.querySelectorAll(".player-bar")].map((b) => b.textContent);
+    const caps = [...document.querySelectorAll(".captured-panel")].map((c) => c.textContent);
+    // Which side's clock each bar holds, in DOM order.
+    const clocks = [...document.querySelectorAll(".player-bar")].map((b) =>
+      b.querySelector("#clockWhite") ? "white" : b.querySelector("#clockBlack") ? "black" : "none");
+    return { bars, caps, clocks };
+  });
+  // Unflipped: Computer on top, You below.
+  let l = await layout();
+  assert.match(l.bars[0], /Computer/);
+  assert.match(l.bars[1], /You/);
+  assert.match(l.caps[0], /Captured by computer/);
+  assert.match(l.caps[1], /Captured by you/);
+  assert.deepEqual(l.clocks, ["black", "white"]);
+  // One flip: the rows move with the board — You on top now, and
+  // the top-left square is h1, not a1.
+  await page.click("#flipBtn");
+  assert.ok((await page.locator(".sq").first().getAttribute("aria-label"))?.startsWith("h1"));
+  l = await layout();
+  assert.match(l.bars[0], /You/);
+  assert.match(l.bars[1], /Computer/);
+  assert.match(l.caps[0], /Captured by you/);
+  assert.match(l.caps[1], /Captured by computer/);
+  assert.deepEqual(l.clocks, ["white", "black"]);
+  // A language switch while flipped still re-labels by colour,
+  // so the moved rows translate in place: 你 on top, 电脑 below.
+  await page.click("#langBtn");
+  await page.click('#langMenu button[data-lang="zh"]');
+  l = await layout();
+  assert.match(l.bars[0], /你/);
+  assert.match(l.bars[1], /电脑/);
+  assert.match(l.caps[0], /你吃掉的棋子/);
+  assert.match(l.caps[1], /电脑吃掉的棋子/);
+  await page.click("#langBtn");
+  await page.click('#langMenu button[data-lang="en"]');
+  l = await layout();
+  assert.match(l.bars[0], /You/);
+  assert.match(l.bars[1], /Computer/);
+  // A move while flipped still renders, and the thinking dot
+  // rides with the Computer bar (now at the bottom): it lights
+  // up there while the computer thinks after e4.
+  await clickSquare(page, 52);
+  await clickSquare(page, 36); // e2 -> e4
+  await page.waitForFunction(
+    () => document.getElementById("barBlack")?.classList.contains("thinking"),
+    { timeout: 1000 },
+  );
+  await page.waitForFunction(
+    () => document.getElementById("status")?.textContent?.includes("Your turn"),
+    { timeout: 15000 },
+  );
+  assert.equal(await pieceOn(page, 36, "w"), 1);
+  assert.equal(await page.locator(".sq .piece").count(), 32);
+  l = await layout();
+  assert.match(l.bars[0], /You/); // still flipped after the move
+  // Flip again: back to the original layout.
+  await page.click("#flipBtn");
+  l = await layout();
+  assert.match(l.bars[0], /Computer/);
+  assert.match(l.bars[1], /You/);
+  assert.match(l.caps[0], /Captured by computer/);
+  assert.match(l.caps[1], /Captured by you/);
+  assert.deepEqual(l.clocks, ["black", "white"]);
+});
+
 await check("f3 + g4 line stays consistent (mate path is state-tested)", async () => {
   // A scripted mate cannot be driven live: after 1. f3 the computer
   // chooses its own reply, and only e5 (not Nc6, which it played

@@ -77,8 +77,10 @@
       <div>
           <!-- Captured by the computer: the white pieces it has taken
                from you, shown above the Computer bar it belongs to.
-               capturedByBlack holds those pieces. -->
-          <div class="captured-panel" aria-label="Captured pieces">
+               capturedByBlack holds those pieces. The panel has an
+               id so the flip layout can move the whole row-set
+               (captured row + player bar) with the board. -->
+          <div class="captured-panel" id="capturedTopPanel" aria-label="Captured pieces">
             <div class="captured-row">
               <span class="captured-who"><img class="label-piece" src="assets/black-pawn-transparent.png" alt="" aria-hidden="true" draggable="false" /> <span id="capturedTopLabel">Captured by computer</span></span>
               <span class="captured" id="capturedByBlack"></span>
@@ -96,16 +98,20 @@
             <div class="board" id="board" role="grid" aria-label="Chess board"></div>
           </div>
 
-          <!-- Player (White) bar -->
-          <div class="player-bar">
+          <!-- Player (White) bar. It has an id (barWhite, matching
+               barBlack above) so the flip layout can move the whole
+               row-set with the board. -->
+          <div class="player-bar" id="barWhite">
             <span class="who"><img class="label-piece" src="assets/white-pawn-transparent.png" alt="" aria-hidden="true" draggable="false" /> <span id="bottomWhoLabel">You</span></span>
             <span class="clock" id="clockWhite">0:00</span>
           </div>
 
           <!-- Captured by you: the black pieces you have taken from
                the computer, shown below your bar.
-               capturedByWhite holds those pieces. -->
-          <div class="captured-panel" aria-label="Captured pieces">
+               capturedByWhite holds those pieces. The panel has an
+               id so the flip layout can move the whole row-set
+               (captured row + player bar) with the board. -->
+          <div class="captured-panel" id="capturedBottomPanel" aria-label="Captured pieces">
             <div class="captured-row">
               <span class="captured-who"><img class="label-piece" src="assets/white-pawn-transparent.png" alt="" aria-hidden="true" draggable="false" /> <span id="capturedBottomLabel">Captured by you</span></span>
               <span class="captured" id="capturedByWhite"></span>

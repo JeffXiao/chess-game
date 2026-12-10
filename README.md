@@ -61,7 +61,7 @@ Playwright's cached Chromium
 (`~/.cache/ms-playwright/chromium-1200/chrome-linux64/chrome`);
 override it with `PLAYWRIGHT_CHROMIUM_PATH` if yours lives
 elsewhere. Results at the last full run (Dec 9, 2026):
-**72 unit tests passing**, **21/21 harness checks passing**.
+**72 unit tests passing**, **23/23 harness checks passing**.
 
 ## Layout
 
@@ -121,7 +121,7 @@ narrow-phone overflow check — with zero console errors and zero
 failed requests.
 
 Results at the last full run (Dec 9, 2026): **72 unit tests passing**
-(60 engine + 12 state), **21/21 harness checks passing**.
+(60 engine + 12 state), **23/23 harness checks passing**.
 
 The checkmate path is covered at state level (`tests/state.test.mjs`,
 Fool's mate played move by move, ending with the "computer wins"
@@ -297,6 +297,23 @@ covered), then fix the code until the suite is green again.
   `setLevel` does the same instead of the split's plain
   "Your turn" on White's turn; after checkmate it keeps the
   result line.
+- **Flip moves the player rows (Dec 9, 2026).** Jeff reported
+  that the flip button swapped the board but not the names: the
+  top bar still read "Computer" and the bottom "You" even with
+  your (white) pieces on top. The bars, captured rows and clocks
+  are all written by colour, never by screen position, so the fix
+  moves the rows instead of re-teaching every writer: on flip,
+  the five blocks around the board (top captured panel, Computer
+  bar, board frame, You bar, bottom captured panel) reverse
+  order inside their parent div, so each side's whole row-set —
+  bar with name, clock and thinking dot, plus its captured row —
+  travels together. The reorder runs in `render()` (so it
+  follows every flip) and only when the order actually differs,
+  so ordinary renders never touch the DOM. The harness flips the
+  board and checks the top bar reads "You" (and back again),
+  the captured labels and clocks follow, a language switch still
+  re-labels in place, and a move while flipped still renders
+  with the thinking dot on the Computer bar.
 - **Clock ticks notify as `"clock"`.** A full render every second
   would dismiss the piece-name tooltip; ticks refresh the clock
   readouts only.

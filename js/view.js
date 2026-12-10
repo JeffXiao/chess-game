@@ -54,7 +54,8 @@ export function collectElements() {
   return {
     board: $("board"),
     status: $("status"), statusSub: $("statusSub"),
-    banner: $("banner"), barBlack: $("barBlack"),
+    banner: $("banner"), barBlack: $("barBlack"), barWhite: $("barWhite"),
+    capturedTopPanel: $("capturedTopPanel"), capturedBottomPanel: $("capturedBottomPanel"),
     clockWhite: $("clockWhite"), clockBlack: $("clockBlack"),
     capturedByWhite: $("capturedByWhite"), capturedByBlack: $("capturedByBlack"),
     diffWhite: $("diffWhite"), diffBlack: $("diffBlack"),
@@ -93,6 +94,61 @@ export function buildBoard(els, handlers) {
   if (handlers.mouseleave) boardEl.addEventListener("mouseleave", handlers.mouseleave);
   if (handlers.focusin) boardEl.addEventListener("focusin", handlers.focusin);
   if (handlers.focusout) boardEl.addEventListener("focusout", handlers.focusout);
+}
+
+// ---------- Flip layout ----------
+// Flipping the board swaps which side sits on top — but the
+// player bars, captured rows and clocks are all written by
+// colour, never by screen position: applyPlayerLabels always
+// puts "Computer" on topWhoLabel and "You" on bottomWhoLabel,
+// renderCaptured fills capturedByBlack and capturedByWhite,
+// renderClocks fills clockBlack and clockWhite, and the
+// thinking dot is toggled on barBlack. If the rows stayed
+// where they are, a flip would leave "Computer" on top while
+// the computer's (black) pieces are at the bottom — the bug
+// Jeff reported Dec 9, 2026: the board flipped, the names did
+// not.
+//
+// Instead of teaching every one of those writers about the
+// flip, the rows themselves move: the five blocks around the
+// board — top captured panel, Computer bar, board frame, You
+// bar, bottom captured panel — are reordered inside their
+// parent div when flipped, so each side's whole row-set (its
+// bar with its name, clock and thinking dot, plus its captured
+// row) travels together. After the move, the colour-written
+// elements sit in the right place on screen, and no other
+// writer has to change at all.
+export function applyFlipLayout(game, els) {
+  const parent = els.boardFrame && els.boardFrame.parentElement;
+  if (!parent) return;
+  // The normal (unflipped) order, top to bottom: the computer's
+  // captured row, the Computer bar, the board, the You bar, your
+  // captured row. Flipped, the whole stack reverses, so your row
+  // and bar end up above the board and the computer's below it.
+  const normal = [
+    els.capturedTopPanel,
+    els.barBlack,
+    els.boardFrame,
+    els.barWhite,
+    els.capturedBottomPanel,
+  ];
+  // All five blocks exist in index.html; if one is missing (a
+  // markup change nobody told the view about) leave the layout
+  // alone rather than reorder a half-known stack.
+  if (normal.some((el) => !el)) return;
+  const order = game.flipped ? normal.slice().reverse() : normal;
+  // The layout is ever only the normal order or the fully
+  // reversed one, so the first child alone tells which it is:
+  // if it already matches the order we want, every row is in
+  // place and there is nothing to move. Ordinary renders (a
+  // move, a language switch) must not touch the DOM here — a
+  // reorder would rebuild nothing, but it would still disturb
+  // focus and cost a layout for no reason.
+  if (parent.firstElementChild === order[0]) return;
+  // appendChild on a child that is already in the parent moves
+  // it to the end, so appending in order rebuilds the stack
+  // exactly as listed.
+  for (const el of order) parent.appendChild(el);
 }
 
 // ---------- Tooltip ----------
@@ -158,6 +214,14 @@ export function render(game, els) {
   // popup rather than leave a stale name hanging. The next
   // mouse move over a piece brings it straight back.
   hidePieceTooltip(els);
+  // The rows around the board follow the flip: when flipped,
+  // the You bar and your captured row move above the board and
+  // the Computer bar and its row move below it, so the names
+  // always sit beside their own pieces. render() runs on every
+  // notify — including toggleFlip — so the layout follows the
+  // first paint as well as every later flip, and the guard in
+  // applyFlipLayout keeps ordinary renders from touching it.
+  applyFlipLayout(game, els);
   const st = game.engineState;
   const boardEl = els.board;
   const legalTargets = {};
