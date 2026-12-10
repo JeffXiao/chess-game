@@ -26,6 +26,17 @@ export const I18N = {
     yourTurn: "Your turn", yourTurnCheck: "Your turn — you are in check!",
     computerTurn: "Computer is thinking…",
     youWin: "Checkmate — you win!", computerWins: "Checkmate — the computer wins",
+    // Win celebration card (Dec 10, 2026): the congratulations
+    // line names the level beaten, the stats line the game's
+    // moves / time / hints, and the two buttons dismiss it —
+    // Play again starts a fresh game, View board leaves the
+    // small result banner showing.
+    winSubtitle: function (levelName) { return "Congratulations — you beat the computer on " + levelName + "."; },
+    winStats: function (moves, time, hints) {
+      return moves + (moves === 1 ? " move" : " moves") + " · " + time +
+             " · " + hints + (hints === 1 ? " hint" : " hints");
+    },
+    playAgain: "Play again", viewBoard: "View board",
     drawStalemate: "Stalemate — it's a draw", drawFifty: "Draw — fifty moves without a capture or pawn move",
     drawMaterial: "Draw — neither side can checkmate", drawRepetition: "Draw — the same position three times",
     hintText: function (san, fromTo) { return "Hint — your move: try " + san + " (" + fromTo + ")"; },
@@ -53,6 +64,15 @@ export const I18N = {
     yourTurn: "轮到你走棋", yourTurnCheck: "轮到你走棋 — 你被将军了!",
     computerTurn: "电脑思考中…",
     youWin: "将死 — 你赢了!", computerWins: "将死 — 电脑赢了",
+    // 胜利庆祝卡片(2026年12月10日):祝贺语写明战胜的难度,
+    // 数据行写明本局的步数 / 用时 / 提示次数;两个按钮用于
+    // 关闭卡片——"再来一局"开始新对局,"查看棋盘"只留下
+    // 上方的小横幅显示结果。
+    winSubtitle: function (levelName) { return "恭喜你 — 你战胜了" + levelName + "难度的电脑。"; },
+    winStats: function (moves, time, hints) {
+      return moves + " 步 · 用时 " + time + " · 提示 " + hints + " 次";
+    },
+    playAgain: "再来一局", viewBoard: "查看棋盘",
     drawStalemate: "逼和 — 和棋", drawFifty: "和棋 — 五十步内无吃子也无兵移动",
     drawMaterial: "和棋 — 双方都无法将死对方", drawRepetition: "和棋 — 同一局面出现三次",
     hintText: function (san, fromTo) { return "提示 — 轮到你走:可以试试 " + san + "(" + fromTo + ")"; },

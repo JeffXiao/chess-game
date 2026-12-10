@@ -572,18 +572,53 @@ await check("who plays first: undo as Black takes back the full round", async ()
   assert.match(await capturedPanelText(page), /None yet/);
 });
 
+await check("win celebration overlay exists, hidden by default (Dec 10, 2026)", async () => {
+  // The card is in the DOM from the first paint, hidden until a
+  // player checkmate: gold-framed card, the player's king, the
+  // result in large type, and the two buttons — Play again and
+  // View board. The subtitle and stats are filled in when the
+  // card goes up, so they start empty.
+  await resetGame(page);
+  assert.equal(await page.locator("#winOverlay").count(), 1);
+  assert.equal(await page.locator("#winOverlay.show").count(), 0);
+  assert.equal(await page.locator("#winConfetti").count(), 1);
+  assert.equal(await page.locator("#winConfetti span").count(), 0);
+  assert.ok((await page.locator("#winKing").getAttribute("src"))?.includes("white-king-transparent.png"));
+  assert.match(await page.textContent("#winTitle"), /Checkmate — you win!/);
+  assert.equal((await page.textContent("#winSubtitle")).trim(), "");
+  assert.equal((await page.textContent("#winStats")).trim(), "");
+  assert.match(await page.textContent("#winPlayAgainBtn"), /Play again/);
+  assert.match(await page.textContent("#winViewBoardBtn"), /View board/);
+  // The overlay sits above the board (z-index 80) but hidden it
+  // must not block clicks: the e2 pawn is still selectable.
+  await page.click(sq(52));
+  assert.equal(await page.locator(".sq.legal").count(), 2);
+  await page.click(sq(52)); // deselect
+});
+
 await check("f3 + g4 line stays consistent (mate path is state-tested)", async () => {
   // A scripted mate cannot be driven live: after 1. f3 the computer
   // chooses its own reply, and only e5 (not Nc6, which it played
   // here) opens the queen's diagonal for Qh4#. The checkmate path
   // itself — Fool's mate ending with the banner — is covered by
   // tests/state.test.mjs, which plays both sides move by move.
+  // The same holds for a player win: the engine never plays the
+  // cooperating replies Scholar's mate needs (at Medium it
+  // answers 1. e4 with Nc6, d5 or Nf6 — never e5 in 10 trials),
+  // so the celebration card going up on a human checkmate, its
+  // Play again / View board dismissals and the fanfare are all
+  // covered by tests/state.test.mjs and tests/audio.test.mjs
+  // through the real view renderer and the stubbed AudioContext.
+  // What the live page can prove is the negative: after a
+  // non-mating line the card stays down and no confetti falls.
   await resetGame(page);
   await playMove(page, 53, 45); // f2 -> f3
   await playMove(page, 54, 38); // g2 -> g4
   assert.equal(await pieceOn(page, 45, "w"), 1); // pawn on f3
   assert.equal(await pieceOn(page, 38, "w"), 1); // pawn on g4
   assert.equal(await page.locator("#banner.show").count(), 0);
+  assert.equal(await page.locator("#winOverlay.show").count(), 0);
+  assert.equal(await page.locator("#winConfetti span").count(), 0);
 });
 
 await check("no console errors across the whole run", async () => {

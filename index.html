@@ -160,6 +160,26 @@
       </div>
     </div>
 
+    <!-- Win celebration: shown only when the player checkmates
+         the computer. The script fills in the player's king, the
+         result, the congratulations line and the game stats, and
+         drops the confetti. Play again starts a fresh game; View
+         board (or a tap on the backdrop, or Escape) dismisses it
+         and leaves the small result banner showing. -->
+    <div class="win-overlay" id="winOverlay">
+      <div class="win-confetti" id="winConfetti" aria-hidden="true"></div>
+      <div class="win-card" role="alertdialog" aria-modal="true" aria-labelledby="winTitle" aria-describedby="winSubtitle">
+        <img class="win-king" id="winKing" src="assets/white-king-transparent.png" alt="" aria-hidden="true" draggable="false" />
+        <h2 class="win-title" id="winTitle">Checkmate — you win!</h2>
+        <p class="win-subtitle" id="winSubtitle"></p>
+        <p class="win-stats" id="winStats"></p>
+        <div class="win-actions">
+          <button class="win-btn primary" id="winPlayAgainBtn" data-i18n="playAgain">Play again</button>
+          <button class="win-btn secondary" id="winViewBoardBtn" data-i18n="viewBoard">View board</button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="js/main.js"></script>
   </body>
 </html>

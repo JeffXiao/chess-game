@@ -25,7 +25,12 @@ black-and-white Staunton photographs cut from a checkerboard
 every piece is lifted 7px off its square's baseline. Every move
 ends with a quick bell-like ring — four sine partials around C6 —
 with a stronger ring for captures and a chime on top for check and
-checkmate. The sound and language buttons reuse the Cross Math
+checkmate. When you checkmate the computer, a gold-framed
+celebration card pops over the board (your king, the result in
+large type, the level beaten and the game's moves / time / hints)
+with confetti falling behind it and a two-second fanfare on top
+of the ring; a computer win or a draw keeps the quiet banner only.
+The sound and language buttons reuse the Cross Math
 game's blue speaker and globe. The board is flat 2D only — the
 3D / 2D view toggle was removed on Dec 4, 2026.
 
@@ -64,7 +69,7 @@ Playwright's cached Chromium
 (`~/.cache/ms-playwright/chromium-1200/chrome-linux64/chrome`);
 override it with `PLAYWRIGHT_CHROMIUM_PATH` if yours lives
 elsewhere. Results at the last full run (Dec 10, 2026):
-**88 unit tests passing**, **29/29 harness checks passing**.
+**96 unit tests passing**, **30/30 harness checks passing**.
 
 ## Layout
 
@@ -79,7 +84,7 @@ by kind; ES modules split by concern; one frozen config; one state owner):
 | `js/config.js` | The one frozen `CONFIG`: every magic number, named (search caps, levels, timing, drag threshold, ring sound parameters, storage key). |
 | `js/engine.js` | The pure chess engine — move generation, rules, evaluation, negamax + alpha-beta + quiescence search, difficulty levels, hint search, SAN. No DOM, no randomness except the injected `randomFn` of `chooseComputerMove`. |
 | `js/i18n.js` | English / Chinese strings, piece names and piece file names. |
-| `js/audio.js` | `AudioPlayer`: the quick bell-like ring after a move (four sine partials around C6), built with WebAudio — no audio files. |
+| `js/audio.js` | `AudioPlayer`: the quick bell-like ring after a move (four sine partials around C6), built with WebAudio — no audio files — plus the two-second win fanfare (rising C–E–G to a held high C over a full chord) on a player checkmate. |
 | `js/state.js` | `ChessGame`, the one state owner: every action (new game, move, undo, hint, reset, language, flip, sound) goes through it, with one `isInputBlocked()` guard and `subscribe()` as the single render entry point. |
 | `js/drag.js` | `DragController`: an explicit state machine (`idle → pending → dragging → dropped/cancelled`). A finished drag consumes the click that follows it synchronously — never a flag cleared by a timer. |
 | `js/view.js` | Rendering only: surgical updates, DOM built with `createElement`/`textContent`, never `innerHTML` with dynamic content. Also owns `pieceImg` (the piece-image builder) and the player/captured labels. |
@@ -116,7 +121,9 @@ It drives the served page for real: a fresh game at each difficulty,
 Hint, Undo, drag-and-drop, Reset (No leaves the game, Yes restarts it),
 language switch, Flip, the who-plays-first switch (Computer first
 flips the board and the computer opens, the switch locks once the
-game starts, Reset re-enables it, Hint and Undo as Black), a check
+game starts, Reset re-enables it, Hint and Undo as Black), the win
+celebration overlay (present and hidden by default, with its
+buttons labelled, and still hidden after a non-mating line), a check
 that no 3D view button exists, a check that no mode selector, share
 button or new-game button exists, the checkerboard piece images (all
 32, with the kings' 8px trim and the 7px lift measured), the Cross
@@ -125,22 +132,32 @@ the EN code, the blue glyph), the captured trays' "None yet"
 placeholder inside the tray, and a narrow-phone overflow check —
 with zero console errors and zero failed requests.
 
-Results at the last full run (Dec 10, 2026): **88 unit tests passing**
-(60 engine + 22 state + 6 audio), **29/29 harness checks passing**.
+Results at the last full run (Dec 10, 2026): **96 unit tests passing**
+(60 engine + 28 state + 8 audio), **30/30 harness checks passing**.
 
 The audio tests (`tests/audio.test.mjs`) stub WebAudio and count the
 oscillators each move sound builds, so the ring's four partials are
 proven without real audio hardware — including that a capture rings
 the same four partials stronger, and that muting builds no sound at
-all.
+all. The win fanfare is proven the same way: 24 oscillators in one
+go (4 ring partials + 10 fanfare notes × triangle + sine harmonic),
+their frequencies, types and audio-clock start times, and that the
+last note stops just past two seconds.
 
 The checkmate path is covered at state level (`tests/state.test.mjs`,
 Fool's mate played move by move, ending with the "computer wins"
-banner, plus undo reopening the game): a scripted mate cannot be
-driven live because the computer chooses its own replies — after 1. f3
-it plays Nc6, not e5, and with the e7 pawn still home the queen's
-diagonal to h4 stays blocked, so Qh4# is not available. The engine
-tests prove the mate itself (Fool's mate and Scholar's mate).
+banner, plus undo reopening the game; Scholar's mate played move by
+move, ending with the celebration card up — white king, "Medium"
+beaten, "4 moves · 0:00 · 0 hints", 90 confetti pieces — and the
+same mate as Black, ending with the black king; plus the dismiss
+paths and a language switch while the card is up): a scripted mate
+cannot be driven live because the computer chooses its own replies —
+after 1. f3 it plays Nc6, not e5, and with the e7 pawn still home the
+queen's diagonal to h4 stays blocked, so Qh4# is not available. The
+same holds for a player win: the engine never plays the cooperating
+replies Scholar's mate needs (at Medium it answers 1. e4 with Nc6,
+d5 or Nf6 — never e5 in 10 trials). The engine tests prove the mate
+itself (Fool's mate and Scholar's mate).
 
 ## Debug
 
@@ -320,6 +337,43 @@ covered), then fix the code until the suite is green again.
   (`tests/audio.test.mjs`) stub WebAudio and count the
   oscillators each sound builds, so the ring is proven without
   real audio hardware.
+- **Win celebration (Dec 10, 2026).** Jeff asked for a player win
+  to be more noticeable — "like a player win a game" — and chose
+  both a banner and a fanfare. When the human checkmates the
+  computer, a gold-framed card pops over the board: the player's
+  own king (white or black as played), "Checkmate — you win!" in
+  large type, a congratulations line naming the level beaten, and
+  the game's moves / time / hints, with ~90 confetti pieces in
+  the board's colours falling behind it. Play again starts a
+  fresh game at once (no confirmation — the game is over); View
+  board, a tap on the dimmed backdrop, or Escape dismisses the
+  card and leaves the small result banner showing, so Undo and
+  Reset stay reachable. A computer win or a draw keeps the quiet
+  banner only — no celebration for the wrong side. The fanfare
+  replaces the old three-note win arpeggio: a rising C-major
+  flourish (C–E–G, then a long high C held over a full C-major
+  chord with a low C underneath) plus two sparkle notes, about
+  two seconds, scheduled on the audio clock in one go so it
+  cannot drift, and obeying the same speaker mute as every other
+  sound. All note data lives in `CONFIG` (`FANFARE_MELODY` /
+  `FANFARE_CHORD`); the old `WIN_FREQS` / `WIN_DUR` / `WIN_GAIN`
+  are gone. The card is driven by one state flag
+  (`celebrationShown`, set in `finishGame` from `playerWon`,
+  cleared by new game / undo / dismiss), and the view renders
+  it from that flag — re-saying its words on every render (so a
+  language switch while it is up re-translates it in place) but
+  dropping the confetti and moving focus to Play again only on
+  the hidden → shown transition. The confetti is cleared with
+  `textContent = ""`, not `innerHTML`, so the no-`innerHTML`
+  guarantee in the security review still holds; the per-piece
+  drift/spin go through `style.setProperty`, the skill's one
+  exception for genuinely dynamic values. Six new state tests
+  (Scholar's mate and Fool's mate reversed, computer win and
+  draw, the three dismiss paths, a language switch while the
+  card is up) and two new audio tests (the fanfare tables and
+  the 24-oscillator build with its start times) cover it, plus
+  one harness check for the overlay's presence and hidden-by-
+  default state (see "Tests").
 - **Sound + language buttons reuse the Cross Math styling
   (Dec 9, 2026).** Both buttons are the Cross Math game's exact
   blue (`--sort-ink`, #3355c4 / #93aef5), 20px icons, 8px/10px
@@ -377,9 +431,11 @@ Walked against the skill's checklist; findings:
   search runs at depth 3 (`CONFIG.HINT_DEPTH`). No user-controlled
   size drives a loop, a solve or a render. The ring is four fixed
   partials (`CONFIG.RING_PARTIALS`) — no input controls how many
-  oscillators are built or how long they run; the switch offers
-  only two fixed choices ("You first" / "Computer first"), never
-  free text.
+  oscillators are built or how long they run; the win fanfare is
+  ten fixed notes from `CONFIG.FANFARE_MELODY` / `FANFARE_CHORD`
+  (20 oscillators, ~2 s) and the confetti is a fixed 90 pieces;
+  the switch offers only two fixed choices ("You first" /
+  "Computer first"), never free text.
 - **No injection paths:** no `innerHTML`, `eval`/`Function`,
   `document.write` or dynamic URLs anywhere in the shipped code
   (verified by grep). All dynamic DOM is built with
@@ -388,7 +444,9 @@ Walked against the skill's checklist; findings:
   `src` values are built only from the piece's colour/letter and
   the fixed `PIECE_FILES` table, never from user input. The only
   `style.setProperty` uses are the drag ghost's and the tooltip's
-  genuinely dynamic coordinates.
+  genuinely dynamic coordinates, plus each confetti piece's
+  `--drift` / `--spin` — all values the game itself generates,
+  never user input.
 - **No network:** the game makes no `fetch`/XHR calls and loads no
   external resources — the twelve piece PNGs are same-origin
   relative files. It works fully offline once served.
@@ -402,8 +460,8 @@ Walked against the skill's checklist; findings:
   `tests/node_modules/`, `.DS_Store` and `*.log`. Nothing else local
   is generated by the game (no `dist/`, no build output).
 - **External review:** none requested for this change; the change
-  ports two artifact features (the who-plays-first switch and the
-  ring sound) and adds no new network, storage or permission.
+  ports one artifact feature (the win celebration — card, confetti
+  and fanfare) and adds no new network, storage or permission.
   Offered as an option if Jeff wants one.
 
 ## Browser support

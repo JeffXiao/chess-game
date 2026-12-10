@@ -11,8 +11,9 @@
 // Dynamic content is always built with createElement/textContent —
 // never by parsing an HTML string — so a piece glyph or a SAN
 // string can never be mistaken for markup. The only
-// style.setProperty uses are the tooltip's genuinely dynamic x/y
-// coordinates.
+// style.setProperty uses are genuinely dynamic values: the
+// tooltip's x/y coordinates, the drag ghost's size and position,
+// and each confetti piece's --drift / --spin.
 
 import { CONFIG } from "./config.js";
 import { VALUES, squareName, inCheck, findKing } from "./engine.js";
@@ -73,6 +74,10 @@ export function collectElements() {
     resetYesBtn: $("resetYesBtn"), resetNoBtn: $("resetNoBtn"),
     firstSwitch: $("firstSwitch"),
     firstBtns: document.querySelectorAll(".first-btn"),
+    winOverlay: $("winOverlay"), winConfetti: $("winConfetti"),
+    winKing: $("winKing"), winTitle: $("winTitle"),
+    winSubtitle: $("winSubtitle"), winStats: $("winStats"),
+    winPlayAgainBtn: $("winPlayAgainBtn"), winViewBoardBtn: $("winViewBoardBtn"),
     levels: document.querySelector(".levels")
   };
 }
@@ -277,6 +282,10 @@ export function render(game, els) {
   if (els.resetOverlay) els.resetOverlay.classList.toggle("open", game.resetConfirmOpen);
   if (game.over && game.resultInfo) showBanner(els, resultMessage(game, game.resultInfo));
   else hideBanner(els);
+  // The win celebration follows the same flag the state owner
+  // sets in finishGame, so the card can never disagree with the
+  // game: it is up exactly while celebrationShown is true.
+  renderWinCelebration(game, els);
 }
 
 // The square of the side-to-move's king is found inline in render()
@@ -486,4 +495,82 @@ export function showBanner(els, msg) {
 }
 export function hideBanner(els) {
   els.banner.classList.remove("show");
+}
+
+// ---------- Win celebration (Dec 10, 2026) ----------
+// Only a player checkmate gets the full treatment: the overlay
+// card (the player's king, the result in large type, the level
+// beaten, and the game's moves / time / hints) with confetti
+// falling behind it. The card's words are re-said on every render
+// while it is up — a language switch while it is up re-translates
+// it in place, the way refreshStatusText re-says the banner —
+// but the confetti shower and the focus jump happen only on the
+// hidden -> shown transition, so an ordinary re-render never
+// re-drops the confetti or yanks focus back to Play again. The
+// card's colours are fixed in both light and dark mode, like the
+// board. (The overlay's own `show` class is the transition
+// memory: if it is already on, the shower has already fallen.)
+export function renderWinCelebration(game, els) {
+  if (!els.winOverlay) return;
+  // Dismissed (or never shown): take the card down and clear
+  // whatever confetti is left. textContent = "" removes the
+  // generated spans — no innerHTML anywhere in the shipped code.
+  if (!game.celebrationShown) {
+    if (els.winOverlay.classList.contains("show")) {
+      els.winOverlay.classList.remove("show");
+      if (els.winConfetti) els.winConfetti.textContent = "";
+    }
+    return;
+  }
+  // Fill in the card's words (and the player's king, white or
+  // black as played) in the current language.
+  const kingSrc = "assets/" + (game.humanColor === "w" ? "white" : "black") + "-king-transparent.png";
+  if (els.winKing && els.winKing.getAttribute("src") !== kingSrc) els.winKing.setAttribute("src", kingSrc);
+  const title = game.t("youWin");
+  if (els.winTitle && els.winTitle.textContent !== title) els.winTitle.textContent = title;
+  const subtitle = game.t("winSubtitle")(I18N[game.lang][game.level]);
+  if (els.winSubtitle && els.winSubtitle.textContent !== subtitle) els.winSubtitle.textContent = subtitle;
+  const stats = game.t("winStats")(
+    Math.ceil(game.engineState.history.length / 2),
+    fmtClock(game.clocks.w + game.clocks.b),
+    game.hintsUsed,
+  );
+  if (els.winStats && els.winStats.textContent !== stats) els.winStats.textContent = stats;
+  if (els.winOverlay.classList.contains("show")) return; // already up: words only
+  spawnConfetti(els);
+  els.winOverlay.classList.add("show");
+  // Land keyboard focus on Play again, so Enter starts the next
+  // game and Escape (View board) is one key away. The short
+  // delay lets the pop animation land first.
+  setTimeout(() => {
+    if (els.winPlayAgainBtn && els.winPlayAgainBtn.focus) els.winPlayAgainBtn.focus();
+  }, 60);
+}
+
+// A fresh shower of confetti: ~90 pieces in the board's own
+// colours (gold, green, cream, terracotta), each with its own
+// fall time, sideways drift and spin. The pieces remove
+// themselves by fading out at the bottom; hiding the overlay
+// clears whatever is left. Skipped entirely for reduced-motion
+// users (the CSS hides the layer too).
+function spawnConfetti(els) {
+  const box = els.winConfetti;
+  if (!box) return;
+  box.textContent = "";
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const colors = ["#d9ab3c", "#5d9264", "#fff3d6", "#e0654f", "#f0d9b5"];
+  for (let i = 0; i < 90; i++) {
+    const piece = document.createElement("span");
+    const size = 6 + Math.random() * 5;
+    piece.style.left = (Math.random() * 100) + "%";
+    piece.style.width = size + "px";
+    piece.style.height = (size * (Math.random() < 0.3 ? 1 : 1.6)) + "px";
+    if (Math.random() < 0.3) piece.style.borderRadius = "50%";
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDelay = (Math.random() * 0.4) + "s";
+    piece.style.animationDuration = (2.2 + Math.random() * 1.8) + "s";
+    piece.style.setProperty("--drift", (Math.random() * 180 - 90) + "px");
+    piece.style.setProperty("--spin", (Math.random() * 900 - 450) + "deg");
+    box.appendChild(piece);
+  }
 }

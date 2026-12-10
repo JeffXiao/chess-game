@@ -103,7 +103,10 @@ export class DragController {
     }
     ev.preventDefault();
     // The ghost's x/y are genuinely dynamic coordinates, so they
-    // are the only style.setProperty uses in the whole game.
+    // go through setProperty, never a bare style assignment —
+    // the skill's one exception for dynamic values (the others
+    // are the tooltip's x/y and each confetti piece's drift/spin
+    // in view.js).
     this.drag.ghost.style.setProperty("left", ev.clientX + "px");
     this.drag.ghost.style.setProperty("top", ev.clientY + "px");
     const hover = this.squareFromClient(ev.clientX, ev.clientY);

@@ -57,6 +57,7 @@ function makeEl(tag) {
       (this._listeners[type] ||= []).push(fn);
     },
     removeEventListener() {},
+    focus() {}, // buttons have focus; the win card lands it on Play again
     querySelectorAll() {
       return [];
     },
@@ -564,6 +565,177 @@ test("newGame resets the choice: back to White, switch open", async () => {
   assert.equal(els.topWhoLabel.textContent, "Computer");
   assert.equal(els.bottomWhoLabel.textContent, "You");
   assert.equal(els.firstSwitch.classList.contains("disabled"), false);
+});
+
+// ---------- Win celebration (Dec 10, 2026) ----------
+// Only a player checkmate gets the full treatment: a gold-framed
+// card over the board (the player's king, the result in large
+// type, the level beaten, the game's moves / time / hints) with
+// confetti falling behind it, plus the two-second fanfare
+// (audio.play("win") in playMove — the sound itself is covered
+// by tests/audio.test.mjs). A computer win or a draw keeps the
+// small banner only. Play again starts a fresh game; View board
+// (or the backdrop, or Escape) dismisses the card and leaves the
+// banner showing. The mate itself is played move by move here,
+// both sides scripted — the live harness cannot drive a mate,
+// because the computer chooses its own replies (see
+// tests/harness.mjs).
+function scholarsMate(game) {
+  // 1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# — the classic. Black's
+  // replies are scripted, so the line is fixed.
+  play(game, 52, 36); // e4
+  play(game, 12, 28); // e5
+  play(game, 61, 34); // Bc4
+  play(game, 1, 18); // Nc6
+  play(game, 59, 31); // Qh5
+  play(game, 6, 21); // Nf6
+  play(game, 31, 13); // Qxf7#
+}
+
+test("playerWon: true for a human checkmate in either colour, false otherwise", () => {
+  const { game } = freshGame();
+  // As White (the default) only a 1-0 checkmate is yours.
+  assert.equal(game.playerWon({ result: "1-0", reason: "checkmate" }), true);
+  assert.equal(game.playerWon({ result: "0-1", reason: "checkmate" }), false);
+  assert.equal(game.playerWon({ result: "1/2-1/2", reason: "stalemate" }), false);
+  assert.equal(game.playerWon({ result: "1-0", reason: "fifty" }), false);
+  assert.equal(game.playerWon(null), false);
+  // As Black (computer first) it reads the other way round.
+  game.humanColor = "b";
+  assert.equal(game.playerWon({ result: "0-1", reason: "checkmate" }), true);
+  assert.equal(game.playerWon({ result: "1-0", reason: "checkmate" }), false);
+  assert.equal(game.playerWon({ result: "1/2-1/2", reason: "stalemate" }), false);
+});
+
+test("Scholar's mate: you checkmate the computer, the celebration card appears", () => {
+  const { game, els } = freshGame();
+  scholarsMate(game);
+  assert.equal(game.over, true);
+  assert.equal(game.resultInfo.reason, "checkmate");
+  assert.equal(game.celebrationShown, true);
+  // The card is up: white king, result in large type, the level
+  // beaten (Medium), and the game's stats — 4 moves (7 plies),
+  // no time on the clocks yet, no hints used.
+  assert.ok(els.winOverlay.classList.contains("show"));
+  assert.match(els.winKing.getAttribute("src"), /white-king-transparent\.png$/);
+  assert.equal(els.winTitle.textContent, "Checkmate — you win!");
+  assert.match(els.winSubtitle.textContent, /Congratulations — you beat the computer on Medium\./);
+  assert.equal(els.winStats.textContent, "4 moves · 0:00 · 0 hints");
+  // The two buttons are there (their labels come from data-i18n
+  // via applyLang, which the stub's querySelectorAll cannot
+  // reach — the harness asserts the real labels in the browser,
+  // like the Reset dialog's Yes/No).
+  // A shower of confetti fell behind the card, and the small
+  // result banner is showing underneath it too.
+  assert.equal(els.winConfetti.children.length, 90);
+  assert.match(els.banner.textContent, /you win/);
+  assert.ok(els.banner.classList.contains("show"));
+});
+
+test("Fool's mate reversed: you checkmate as Black, the card shows your black king", () => {
+  const { game, els } = freshGame();
+  // You are Black this game (the human colour is set directly —
+  // chooseFirst("b") would also start the computer's opening
+  // move; the switch itself is covered by its own tests). White's
+  // replies are scripted, so the line is fixed.
+  game.humanColor = "b";
+  play(game, 53, 45); // f3
+  play(game, 12, 28); // e5 — your move
+  play(game, 54, 38); // g4
+  play(game, 3, 39); // Qh4# — your move
+  assert.equal(game.over, true);
+  assert.equal(game.resultInfo.reason, "checkmate");
+  assert.equal(game.celebrationShown, true);
+  assert.ok(els.winOverlay.classList.contains("show"));
+  assert.match(els.winKing.getAttribute("src"), /black-king-transparent\.png$/);
+  assert.equal(els.winTitle.textContent, "Checkmate — you win!");
+  assert.match(els.winSubtitle.textContent, /Congratulations — you beat the computer on Medium\./);
+  assert.equal(els.winStats.textContent, "2 moves · 0:00 · 0 hints"); // Fool's mate is 4 plies
+  assert.equal(els.winConfetti.children.length, 90);
+});
+
+test("computer win and draw: banner only, no celebration", () => {
+  // Fool's mate, the computer winning: the banner shows, the
+  // card never appears and no confetti falls.
+  const { game, els } = freshGame();
+  play(game, 53, 45);
+  play(game, 12, 28);
+  play(game, 54, 38);
+  play(game, 3, 39);
+  assert.equal(game.over, true);
+  assert.equal(game.celebrationShown, false);
+  assert.equal(els.winOverlay.classList.contains("show"), false);
+  assert.equal(els.winConfetti.children.length, 0);
+  assert.match(els.banner.textContent, /computer wins/);
+  // A draw is the same: the banner shows, the card stays down.
+  const drawn = freshGame();
+  drawn.game.finishGame({ result: "1/2-1/2", reason: "stalemate" });
+  assert.equal(drawn.game.over, true);
+  assert.equal(drawn.game.celebrationShown, false);
+  assert.equal(drawn.els.winOverlay.classList.contains("show"), false);
+  assert.equal(drawn.els.winConfetti.children.length, 0);
+  assert.match(drawn.els.banner.textContent, /Stalemate/);
+});
+
+test("dismiss paths: View board, new game and undo all take the card down", () => {
+  // View board dismisses the card but leaves the banner (and
+  // the finished game) in place.
+  const { game, els } = freshGame();
+  scholarsMate(game);
+  assert.ok(els.winOverlay.classList.contains("show"));
+  game.dismissWinCelebration();
+  assert.equal(game.celebrationShown, false);
+  assert.equal(els.winOverlay.classList.contains("show"), false);
+  assert.equal(els.winConfetti.children.length, 0);
+  assert.equal(game.over, true); // the game stays over
+  assert.ok(els.banner.classList.contains("show"));
+  // Dismissing again is a no-op, not an error.
+  game.dismissWinCelebration();
+  assert.equal(game.over, true);
+  // Play again (a fresh game) takes the card down too.
+  const again = freshGame();
+  scholarsMate(again.game);
+  assert.ok(again.els.winOverlay.classList.contains("show"));
+  again.game.newGame();
+  assert.equal(again.game.celebrationShown, false);
+  assert.equal(again.els.winOverlay.classList.contains("show"), false);
+  assert.equal(again.els.winConfetti.children.length, 0);
+  assert.equal(again.game.engineState.history.length, 0);
+  // And undoing the mating move reopens the game, card and all.
+  const undone = freshGame();
+  scholarsMate(undone.game);
+  assert.ok(undone.els.winOverlay.classList.contains("show"));
+  undone.game.undoRound();
+  assert.equal(undone.game.over, false);
+  assert.equal(undone.game.celebrationShown, false);
+  assert.equal(undone.els.winOverlay.classList.contains("show"), false);
+  assert.equal(undone.els.banner.classList.contains("show"), false);
+});
+
+test("language switch while the card is up re-says it in Chinese", () => {
+  const { game, els } = freshGame();
+  scholarsMate(game);
+  assert.ok(els.winOverlay.classList.contains("show"));
+  assert.equal(els.winConfetti.children.length, 90);
+  game.setLanguage("zh");
+  view.applyLang(game, els);
+  view.refreshStatusText(game, els);
+  view.render(game, els);
+  assert.equal(els.winTitle.textContent, "将死 — 你赢了!");
+  assert.match(els.winSubtitle.textContent, /恭喜你 — 你战胜了中等难度的电脑。/);
+  assert.match(els.winStats.textContent, /4 步 · 用时 0:00 · 提示 0 次/);
+  // The buttons' labels come from data-i18n via applyLang (the
+  // stub cannot reach them); the harness asserts the real
+  // "再来一局" / "查看棋盘" labels in the browser.
+  // Re-saying the card must not drop a second shower of confetti.
+  assert.equal(els.winConfetti.children.length, 90);
+  // And back to English it reads the same as before.
+  game.setLanguage("en");
+  view.applyLang(game, els);
+  view.refreshStatusText(game, els);
+  view.render(game, els);
+  assert.equal(els.winTitle.textContent, "Checkmate — you win!");
+  assert.match(els.winSubtitle.textContent, /Congratulations — you beat the computer on Medium\./);
 });
 
 test("applyFirstSwitch: pressed state and lock follow the game", () => {

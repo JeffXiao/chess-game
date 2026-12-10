@@ -24,7 +24,18 @@ function makeParam() {
   };
 }
 function makeOsc() {
-  return { type: "", frequency: makeParam(), connect() {}, start() {}, stop() {} };
+  return {
+    type: "",
+    frequency: makeParam(),
+    connect() {},
+    // The fanfare schedules every note on the audio clock in one
+    // go (no setTimeout chain), so the start/stop times each
+    // oscillator is given prove the scheduling, not just the pitch.
+    starts: [],
+    stops: [],
+    start(t) { this.starts.push(t); },
+    stop(t) { this.stops.push(t); },
+  };
 }
 function makeGain() {
   return { gain: makeParam(), connect() {} };
@@ -87,6 +98,28 @@ test("CONFIG carries the ring's four partials, C6 first and longest", () => {
   assert.equal(typeof AudioPlayer.prototype.moveThock, "undefined");
 });
 
+test("CONFIG carries the win fanfare: rising C-E-G, held high C over a chord", () => {
+  assert.deepEqual(CONFIG.FANFARE_MELODY, [
+    [523.25, 0, 0.20, 0.15],
+    [659.25, 0.17, 0.20, 0.15],
+    [783.99, 0.34, 0.24, 0.16],
+    [1046.5, 0.56, 0.95, 0.18],
+    [1318.5, 1.18, 0.38, 0.08],
+    [1568.0, 1.36, 0.55, 0.07],
+  ]);
+  assert.deepEqual(CONFIG.FANFARE_CHORD, [
+    [261.63, 0.56, 0.95, 0.09],
+    [523.25, 0.56, 0.95, 0.06],
+    [659.25, 0.56, 0.95, 0.06],
+    [783.99, 0.56, 0.95, 0.06],
+  ]);
+  assert.equal(CONFIG.FANFARE_START_DELAY_S, 0.14);
+  // The old three-note win arpeggio is gone, not just unused.
+  assert.equal(CONFIG.WIN_FREQS, undefined);
+  assert.equal(CONFIG.WIN_DUR, undefined);
+  assert.equal(CONFIG.WIN_GAIN, undefined);
+});
+
 test("a plain move rings four sine partials and nothing else", () => {
   installFakeAudio();
   const player = new AudioPlayer(() => true);
@@ -118,16 +151,48 @@ test("check adds two 660 Hz beeps on top of the ring", async () => {
   assert.deepEqual(oscs().slice(4).map((o) => o.frequency.value), [660, 660]);
 });
 
-test("win rings the ascending arpeggio, lose the descending one", async () => {
+test("win rings the two-second fanfare over a stronger ring", () => {
   installFakeAudio();
   const player = new AudioPlayer(() => true);
   player.play("win");
-  await sleep(600); // the last note lands at 110 + 2 * 140 ms
-  assert.equal(oscs().length, 7);
-  assert.deepEqual(oscs().slice(4).map((o) => o.frequency.value), [523, 659, 784]);
+  // No waiting: the fanfare is scheduled on the audio clock in
+  // one go, so every note is built at once — 4 ring partials +
+  // 10 fanfare notes (6 melody + 4 chord) × 2 oscillators each
+  // (triangle note + sine octave harmonic).
+  assert.equal(oscs().length, 24);
+  // The ring first, stronger than a plain move.
+  assert.deepEqual(oscs().slice(0, 4).map((o) => o.frequency.value), [1046.5, 2093, 2637, 3520]);
+  assert.ok(oscs().slice(0, 4).every((o) => o.type === "sine"));
+  assert.ok(Math.abs(peakOf(gains()[0]) - 0.18 * CONFIG.CAPTURE_STRENGTH) < 1e-9);
+  // Then the fanfare: each note a triangle with a quiet sine
+  // octave on top, in melody-then-chord order.
+  const fanfare = oscs().slice(4);
+  assert.deepEqual(fanfare.map((o) => o.frequency.value), [
+    523.25, 1046.5, 659.25, 1318.5, 783.99, 1567.98, 1046.5, 2093, 1318.5, 2637,
+    1568, 3136, 261.63, 523.26, 523.25, 1046.5, 659.25, 1318.5, 783.99, 1567.98,
+  ]);
+  assert.deepEqual(
+    fanfare.map((o) => o.type),
+    Array.from({ length: 10 }, () => ["triangle", "sine"]).flat(),
+  );
+  // The first melody note (C5) peaks at its table gain, its
+  // harmonic at 0.32x — the fanfare's brass colour.
+  assert.ok(Math.abs(peakOf(gains()[4]) - 0.15) < 1e-9, `C5 peak ${peakOf(gains()[4])}`);
+  assert.ok(Math.abs(peakOf(gains()[5]) - 0.15 * CONFIG.FANFARE_HARMONIC_GAIN) < 1e-9);
+  // Scheduling: the first note starts at currentTime + the
+  // start delay (the stub's clock is 0), the held high C at
+  // 0.14 + 0.56, and the last note stops just past two seconds.
+  const close = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.ok(close(fanfare[0].starts[0], CONFIG.FANFARE_START_DELAY_S), `first start ${fanfare[0].starts[0]}`);
+  assert.ok(close(fanfare[6].starts[0], CONFIG.FANFARE_START_DELAY_S + 0.56), `held C start ${fanfare[6].starts[0]}`);
+  const lastStop = Math.max(...fanfare.map((o) => o.stops[0]));
+  assert.ok(lastStop > 2 && lastStop < 2.1, `last stop ${lastStop}`);
+});
+
+test("lose rings the descending chime over the plain ring", async () => {
   installFakeAudio();
-  const loser = new AudioPlayer(() => true);
-  loser.play("lose");
+  const player = new AudioPlayer(() => true);
+  player.play("lose");
   await sleep(600);
   assert.equal(oscs().length, 7);
   assert.deepEqual(oscs().slice(4).map((o) => o.frequency.value), [392, 330, 262]);

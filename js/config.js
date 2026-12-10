@@ -97,10 +97,12 @@ export const CONFIG = Object.freeze({
   // which carries the pitch and rings the longest, and three
   // quieter, higher partials that fade faster, the way the bright
   // overtones of a struck bell die away first. Captures ring a
-  // little stronger (CAPTURE_STRENGTH). Check / checkmate add sine
-  // chimes on top of the ring; the win/lose arpeggios step one
-  // note at a time. (Dec 10, 2026: the ring replaces the wooden
-  // thock Jeff chose Dec 9 — same call sites, different sound.)
+  // little stronger (CAPTURE_STRENGTH). Check adds a double beep
+  // on top of the ring; a player win adds the two-second fanfare
+  // (FANFARE_MELODY / FANFARE_CHORD) on top of a stronger ring,
+  // and a loss keeps its short descending chime. (Dec 10, 2026:
+  // the ring replaces the wooden thock Jeff chose Dec 9 — same
+  // call sites, different sound.)
   // [frequency in Hz, peak gain, seconds until silent] per
   // partial; the fundamental rings longest, the top partial
   // shortest. Each inner array is frozen too, like LEVELS.
@@ -122,11 +124,42 @@ export const CONFIG = Object.freeze({
   CHECK_FREQ: 660, CHECK_DUR: 0.14, CHECK_GAIN: 0.09,
   CHECK_SECOND_DUR: 0.1, CHECK_SECOND_GAIN: 0.07,
   CHECK_FIRST_DELAY_MS: 110, CHECK_SECOND_DELAY_MS: 240,
-  // Win: an ascending major arpeggio (C-E-G); lose: descending.
-  // The first note lands WIN_SOUND_START_MS after the ring, then
+  // Win: a two-second fanfare (Dec 10, 2026) replaces the old
+  // three-note ascending arpeggio: a rising C-major flourish
+  // (C–E–G, then a long high C held over a full C-major chord
+  // with a low C underneath) plus two sparkle notes over the
+  // top. Every note is scheduled on the audio clock in one go
+  // (see AudioPlayer.winFanfare), never chained with setTimeout,
+  // so it can't drift. Lose keeps the short descending chime:
+  // the first note lands WIN_SOUND_START_MS after the ring, then
   // one note every WIN_SOUND_STEP_MS.
-  WIN_FREQS: Object.freeze([523, 659, 784]),
-  WIN_DUR: 0.18, WIN_GAIN: 0.09,
+  // Melody: [frequency in Hz, seconds after the fanfare starts,
+  // length in seconds, peak gain] per note.
+  FANFARE_MELODY: Object.freeze([
+    Object.freeze([523.25, 0, 0.20, 0.15]),    // C5
+    Object.freeze([659.25, 0.17, 0.20, 0.15]), // E5
+    Object.freeze([783.99, 0.34, 0.24, 0.16]), // G5
+    Object.freeze([1046.5, 0.56, 0.95, 0.18]), // C6, held
+    Object.freeze([1318.5, 1.18, 0.38, 0.08]), // E6 sparkle
+    Object.freeze([1568.0, 1.36, 0.55, 0.07]), // G6 sparkle
+  ]),
+  // The held chord under the high C, plus its bass note: same
+  // [frequency, delay, length, gain] shape as the melody.
+  FANFARE_CHORD: Object.freeze([
+    Object.freeze([261.63, 0.56, 0.95, 0.09]), // C4 bass
+    Object.freeze([523.25, 0.56, 0.95, 0.06]), // C5
+    Object.freeze([659.25, 0.56, 0.95, 0.06]), // E5
+    Object.freeze([783.99, 0.56, 0.95, 0.06]), // G5
+  ]),
+  // FANFARE_START_DELAY_S: the fanfare starts this long after the
+  // move ring, so the ring speaks first. FANFARE_NOTE_ATTACK_S:
+  // each fanfare note's attack, so it speaks cleanly without a
+  // click. FANFARE_HARMONIC_GAIN: the quiet octave harmonic on
+  // top of each note is this fraction of the note's gain.
+  // FANFARE_STOP_EXTRA_S: oscillators stop a little after their
+  // gain has faded, so nothing is cut off mid-decay.
+  FANFARE_START_DELAY_S: 0.14, FANFARE_NOTE_ATTACK_S: 0.025,
+  FANFARE_HARMONIC_GAIN: 0.32, FANFARE_STOP_EXTRA_S: 0.02,
   LOSE_FREQS: Object.freeze([392, 330, 262]),
   LOSE_DUR: 0.18, LOSE_GAIN: 0.09,
   WIN_SOUND_START_MS: 110, WIN_SOUND_STEP_MS: 140,

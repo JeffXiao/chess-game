@@ -62,6 +62,11 @@ export class ChessGame {
     this.started = false;
     this.hintColor = null;   // colour the shown hint belongs to
     this.resultInfo = null;      // gameResult() of a finished game, for the same reason
+    // Win celebration (Dec 10, 2026): true only while the
+    // celebration card is up — a player checkmate. The view
+    // renders the overlay from this flag, so newGame, undoRound
+    // and dismissWinCelebration all clear it the same way.
+    this.celebrationShown = false;
     this.capturedByWhite = [];   // black pieces White has captured (letters)
     this.capturedByBlack = [];
     this.statusMain = "";
@@ -221,6 +226,8 @@ export class ChessGame {
     this.capturedByWhite = []; this.capturedByBlack = [];
     this.dragFrom = -1; this.dragHover = -1;
     this.resetConfirmOpen = false;
+    // A fresh game has no celebration up (see finishGame).
+    this.celebrationShown = false;
     // A fresh game starts in the choosing state: you are White,
     // the board is unflipped, and the who-plays-first switch is
     // open again (see chooseFirst).
@@ -272,9 +279,37 @@ export class ChessGame {
     this.notify();
   }
 
+  // ---------- Win celebration (Dec 10, 2026) ----------
+  // Only a player checkmate gets the full treatment: the overlay
+  // card (the player's king, the result in large type, the level
+  // beaten, and the game's moves / time / hints) with confetti
+  // falling behind it, while the fanfare plays (audio.play("win")
+  // in playMove). A computer win or a draw keeps the small banner
+  // only — noticeable in the status line, but no celebration for
+  // the wrong side. The card stays until Play again (newGame) or
+  // View board / backdrop / Escape (dismissWinCelebration).
+  playerWon(res) {
+    if (!res || res.reason !== "checkmate") return false;
+    const winner = res.result === "1-0" ? "w" : "b";
+    return winner === this.humanColor;
+  }
+
+  // View board (or a tap on the dimmed backdrop, or Escape)
+  // dismisses the card and leaves the small result banner
+  // showing, so Undo and Reset are reachable again. The game
+  // itself stays over — only the celebration goes away.
+  dismissWinCelebration() {
+    if (!this.celebrationShown) return;
+    this.celebrationShown = false;
+    this.notify();
+  }
+
   finishGame(res) {
     this.over = true;
     this.resultInfo = res;
+    // The celebration goes up with the result — the view renders
+    // the overlay from this flag on the same notify.
+    this.celebrationShown = this.playerWon(res);
     this.setStatus(this.resultMessage(res), "");
     this.notify();
   }
@@ -428,6 +463,9 @@ export class ChessGame {
     }
     this.over = false;
     this.resultInfo = null;
+    // Undo reopens the game, so a celebration card from the
+    // checkmate being taken back goes away with it.
+    this.celebrationShown = false;
     this.selected = -1; this.selectedMoves = []; this.hintMove = null;
     this.hintSan = null; this.hintFromTo = null; this.hintColor = null;
     this.lastMove = null;

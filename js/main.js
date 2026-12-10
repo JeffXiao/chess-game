@@ -139,6 +139,15 @@ function init() {
   els.resetOverlay.addEventListener("click", (ev) => {
     if (ev.target === els.resetOverlay) game.closeResetConfirm();
   });
+  // Win celebration: Play again starts a fresh game at once
+  // (the game is over, so no confirmation); View board, or a
+  // tap on the dimmed backdrop, dismisses the card and leaves
+  // the result banner showing.
+  els.winPlayAgainBtn.addEventListener("click", () => game.newGame());
+  els.winViewBoardBtn.addEventListener("click", () => game.dismissWinCelebration());
+  els.winOverlay.addEventListener("click", (ev) => {
+    if (ev.target === els.winOverlay) game.dismissWinCelebration();
+  });
   els.undoBtn.addEventListener("click", () => game.undoRound());
   els.hintBtn.addEventListener("click", () => game.requestHint());
   els.flipBtn.addEventListener("click", () => game.toggleFlip());
@@ -183,9 +192,10 @@ function init() {
   document.addEventListener("click", (ev) => {
     if (!ev.target.closest(".lang-wrap")) closeLangMenu();
   });
-  // …and so does Escape.
+  // …and so does Escape (which also dismisses the win
+  // celebration card, if it is up).
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") closeLangMenu();
+    if (ev.key === "Escape") { closeLangMenu(); game.dismissWinCelebration(); }
   });
 
   // Keep the Undo button's enabled state in sync after each render,
