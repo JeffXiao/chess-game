@@ -1,15 +1,17 @@
-// js/audio.js — the wooden move thock, built with WebAudio; no audio files.
+// js/audio.js — the quick bell-like ring after a move, built
+// with WebAudio; no audio files.
 //
-// The move sound is a wooden click/thock, built from three short
-// layers that all start together:
-//   1. a burst of noise through a band-pass filter: the sharp
-//      "click" of wood meeting wood;
-//   2. a low sine thump whose pitch drops as it fades: the
-//      weight of the piece landing;
-//   3. a faint mid-range resonance: the hollow body of the piece.
-// Together they last about a sixth of a second. `strength` scales
+// The move sound is a quick bell-like ring, built from four sine
+// partials that all start together:
+//   1. the fundamental (C6, 1046.5 Hz), which carries the pitch
+//      and rings the longest;
+//   2. three quieter, higher partials that fade faster, the way
+//      the bright overtones of a struck bell die away first and
+//      leave the pure tone behind.
+// The whole ring is over in well under half a second, so it marks
+// the move without lingering into the next one. `strength` scales
 // the whole thing (captures use a little more than 1).
-// Check / checkmate add short sine chimes on top of the thock;
+// Check / checkmate add short sine chimes on top of the ring;
 // a plain pitched tone (beep) is used only for those chimes.
 // All frequencies, durations and gains come from CONFIG; this
 // module only decides which pattern each game event plays.
@@ -49,7 +51,7 @@ export class AudioPlayer {
   }
 
   // A plain pitched tone — used only for the check / win / lose
-  // chimes that sit on top of the move thock.
+  // chimes that sit on top of the move ring.
   beep(freq, dur, type, gain) {
     const ctx = this.ensureAudio();
     if (!ctx) return;
@@ -66,89 +68,67 @@ export class AudioPlayer {
     } catch (e) { /* sound is a nicety; never break the game for it */ }
   }
 
-  // The move sound itself: three layers, all starting together.
-  moveThock(strength) {
+  // The move sound itself: a quick bell-like ring, built from
+  // four sine partials that all start together —
+  //   1. the fundamental (C6, 1046.5 Hz), which carries the
+  //      pitch and rings the longest;
+  //   2. three quieter, higher partials that fade faster, the
+  //      way the bright overtones of a struck bell die away
+  //      first and leave the pure tone behind.
+  // The whole ring is over in well under half a second, so it
+  // marks the move without lingering into the next one. C6 also
+  // sits in the same C-major family as the check / win / lose
+  // chimes below, so those notes blend with the ring instead
+  // of clashing with it. `strength` scales the whole thing
+  // (captures use a little more than 1).
+  moveRing(strength) {
     const ctx = this.ensureAudio();
     if (!ctx) return;
     try {
       const now = ctx.currentTime;
       const level = strength || 1;
-
-      // 1) The click: decaying noise, band-passed to the bright
-      //    range where a wooden tap speaks.
-      const clickDur = CONFIG.THOCK_CLICK_DUR;
-      const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * clickDur), ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < data.length; i++) {
-        // Random samples, fading out across the burst so it
-        // starts with a snap and dies away instead of buzzing.
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2);
+      // [frequency in Hz, peak gain, seconds until silent]
+      for (const partial of CONFIG.RING_PARTIALS) {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = partial[0];
+        // A 5 ms attack keeps the ring from starting with a
+        // click, then an exponential decay lets it fade the
+        // way a real bell does — fast at first, then trailing
+        // off into silence.
+        gain.gain.setValueAtTime(CONFIG.BEEP_FADE, now);
+        gain.gain.exponentialRampToValueAtTime(partial[1] * level, now + CONFIG.RING_ATTACK_S);
+        gain.gain.exponentialRampToValueAtTime(CONFIG.BEEP_FADE, now + partial[2]);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + partial[2] + CONFIG.RING_STOP_EXTRA_S);
       }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buffer;
-      const band = ctx.createBiquadFilter();
-      band.type = "bandpass";
-      band.frequency.value = CONFIG.THOCK_CLICK_FREQ;
-      band.Q.value = CONFIG.THOCK_CLICK_Q;
-      const clickGain = ctx.createGain();
-      clickGain.gain.setValueAtTime(CONFIG.THOCK_CLICK_GAIN * level, now);
-      clickGain.gain.exponentialRampToValueAtTime(CONFIG.BEEP_FADE, now + clickDur);
-      noise.connect(band);
-      band.connect(clickGain);
-      clickGain.connect(ctx.destination);
-      noise.start(now);
-      noise.stop(now + clickDur + 0.02);
-
-      // 2) The thump: a low sine that drops in pitch as it decays,
-      //    like the board absorbing the piece's weight.
-      const thump = ctx.createOscillator(), thumpGain = ctx.createGain();
-      thump.type = "sine";
-      thump.frequency.setValueAtTime(CONFIG.THOCK_THUMP_START_FREQ, now);
-      thump.frequency.exponentialRampToValueAtTime(CONFIG.THOCK_THUMP_END_FREQ, now + CONFIG.THOCK_THUMP_PITCH_DUR);
-      thumpGain.gain.setValueAtTime(CONFIG.THOCK_THUMP_GAIN * level, now);
-      thumpGain.gain.exponentialRampToValueAtTime(CONFIG.BEEP_FADE, now + CONFIG.THOCK_THUMP_GAIN_DUR);
-      thump.connect(thumpGain);
-      thumpGain.connect(ctx.destination);
-      thump.start(now);
-      thump.stop(now + CONFIG.THOCK_THUMP_STOP);
-
-      // 3) The body: a quiet, quickly-fading mid resonance so the
-      //    piece sounds hollow wood rather than a flat tap.
-      const body = ctx.createOscillator(), bodyGain = ctx.createGain();
-      body.type = "triangle";
-      body.frequency.setValueAtTime(CONFIG.THOCK_BODY_START_FREQ, now);
-      body.frequency.exponentialRampToValueAtTime(CONFIG.THOCK_BODY_END_FREQ, now + CONFIG.THOCK_BODY_PITCH_DUR);
-      bodyGain.gain.setValueAtTime(CONFIG.THOCK_BODY_GAIN * level, now);
-      bodyGain.gain.exponentialRampToValueAtTime(CONFIG.BEEP_FADE, now + CONFIG.THOCK_BODY_GAIN_DUR);
-      body.connect(bodyGain);
-      bodyGain.connect(ctx.destination);
-      body.start(now);
-      body.stop(now + CONFIG.THOCK_BODY_STOP);
     } catch (e) { /* sound is a nicety; never break the game for it */ }
   }
 
-  // Which sound a finished move makes. The thock always plays —
-  // every move is a piece set down on the board — and the special
-  // cases only add to it (or, for a capture, land it heavier).
+  // Which sound a finished move makes. The ring always plays —
+  // every move, by either player, ends with it — and the special
+  // cases only add to it (or, for a capture, ring it stronger).
   play(kind) {
     if (kind === "capture") {
-      this.moveThock(CONFIG.CAPTURE_STRENGTH);
+      this.moveRing(CONFIG.CAPTURE_STRENGTH);
     } else if (kind === "check") {
-      this.moveThock(1);
+      this.moveRing(1);
       setTimeout(() => { this.beep(CONFIG.CHECK_FREQ, CONFIG.CHECK_DUR, "sine", CONFIG.CHECK_GAIN); }, CONFIG.CHECK_FIRST_DELAY_MS);
       setTimeout(() => { this.beep(CONFIG.CHECK_FREQ, CONFIG.CHECK_SECOND_DUR, "sine", CONFIG.CHECK_SECOND_GAIN); }, CONFIG.CHECK_SECOND_DELAY_MS);
     } else if (kind === "win") {
-      this.moveThock(1);
+      this.moveRing(1);
       CONFIG.WIN_FREQS.forEach((f, i) => {
         setTimeout(() => { this.beep(f, CONFIG.WIN_DUR, "sine", CONFIG.WIN_GAIN); }, CONFIG.WIN_SOUND_START_MS + i * CONFIG.WIN_SOUND_STEP_MS);
       });
     } else if (kind === "lose") {
-      this.moveThock(1);
+      this.moveRing(1);
       CONFIG.LOSE_FREQS.forEach((f, i) => {
         setTimeout(() => { this.beep(f, CONFIG.LOSE_DUR, "sine", CONFIG.LOSE_GAIN); }, CONFIG.WIN_SOUND_START_MS + i * CONFIG.WIN_SOUND_STEP_MS);
       });
     } else {
-      this.moveThock(1); // plain move
+      this.moveRing(1); // plain move
     }
   }
 }

@@ -466,22 +466,22 @@ export function chooseComputerMove(st, levelKey, randomFn = Math.random) {
 }
 
 /* Best move for the PLAYER (used by the Hint button).
-   The player is always White in this game, so the hint is
-   chosen from White's legal moves, on White's turn only —
-   never from the computer's (Black's) moves. The winner is
-   verified before it is returned: the piece standing on the
-   from-square must be one of the player's own white pieces,
-   and the move must appear in White's legal-move list. If
-   the search ever produced anything else, the first verified
-   move down the ranking is used instead, so a hint can
-   never point at a black piece. */
+   The player is White when they play first and Black when the
+   computer opens, so the hint is chosen from the human's legal
+   moves, on the human's turn only — never from the computer's
+   moves. The winner is verified before it is returned: the piece
+   standing on the from-square must be one of the player's own
+   pieces, and the move must appear in the player's legal-move
+   list. If the search ever produced anything else, the first
+   verified move down the ranking is used instead, so a hint can
+   never point at the computer's piece. */
 export function bestHintMove(st) {
   // The hint is for the side to move — in this game that is
-  // always White (the player). The search is side-to-move
+  // always the human (the player). The search is side-to-move
   // relative, so it works for whichever side's turn it is; the
   // only thing that changes is which colour's pieces count as
   // "own". The caller (state.requestHint) only ever asks on
-  // White's turn.
+  // the human's turn.
   const side = st.turn;
   const legal = legalMoves(st, side);
   if (!legal.length) return null;

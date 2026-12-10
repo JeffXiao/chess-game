@@ -14,6 +14,10 @@ export const I18N = {
     easy: "Easy", easyDesc: "Thinks 1 move ahead", medium: "Medium", mediumDesc: "Thinks 2 moves ahead",
     hard: "Hard", hardDesc: "Thinks 3 moves ahead", expert: "Expert", expertDesc: "Thinks 4 moves ahead",
     computer: "Computer", you: "You", thinking: "· thinking…",
+    // Who plays first: the two-way switch in the top bar. "You
+    // first" (you are White) or "Computer first" (the computer
+    // opens as White and you play Black, at the bottom).
+    youFirst: "You first", computerFirst: "Computer first",
     timeLabel: "Time", hintsLabel: "Hints",
     undo: "Undo", hint: "Hint", flip: "Flip board",
     capturedByYou: "Captured by you", capturedByComputer: "Captured by computer",
@@ -27,9 +31,10 @@ export const I18N = {
     hintText: function (san, fromTo) { return "Hint — your move: try " + san + " (" + fromTo + ")"; },
     levelNow: function (name) { return "Level: " + name + ". It applies from the computer's next move."; },
     gameStarted: "New game. You are White — good luck!",
+    gameStartedBlack: "New game. You are Black — the computer moves first.",
     undone: "Took back the last round of moves.",
     resetTitle: "Reset this game?",
-    resetText: "Resetting restarts from the starting position at the same level, and the captured pieces and clocks start over.",
+    resetText: "Resetting restarts from the starting position at the same level, and the captured pieces and clocks start over. You can choose again who plays first.",
     yes: "Yes", no: "No"
   },
   zh: {
@@ -37,6 +42,9 @@ export const I18N = {
     easy: "简单", easyDesc: "向前想 1 步", medium: "中等", mediumDesc: "向前想 2 步",
     hard: "困难", hardDesc: "向前想 3 步", expert: "专家", expertDesc: "向前想 4 步",
     computer: "电脑", you: "你", thinking: "· 思考中…",
+    // 先走方:顶栏的双向开关。"你先走"(你执白棋)或"电脑先走"
+    // (电脑执白棋先走,你执黑棋,棋盘翻转后你的棋子在下方)。
+    youFirst: "你先走", computerFirst: "电脑先走",
     timeLabel: "时间", hintsLabel: "提示",
     undo: "悔棋", hint: "提示", flip: "翻转棋盘",
     capturedByYou: "你吃掉的棋子", capturedByComputer: "电脑吃掉的棋子",
@@ -50,9 +58,10 @@ export const I18N = {
     hintText: function (san, fromTo) { return "提示 — 轮到你走:可以试试 " + san + "(" + fromTo + ")"; },
     levelNow: function (name) { return "级别:" + name + "。从电脑下一步开始生效。"; },
     gameStarted: "新对局开始。你执白棋 — 祝你好运!",
+    gameStartedBlack: "新对局开始。你执黑棋 — 电脑先走。",
     undone: "已悔掉上一轮棋。",
     resetTitle: "重新开始这局?",
-    resetText: "重置会以相同级别从起始局面重新开始,吃掉的棋子和时钟都会重新开始。",
+    resetText: "重置会以相同级别从起始局面重新开始,吃掉的棋子和时钟都会重新开始。重置后可以重新选择谁先走。",
     yes: "是", no: "否"
   }
 };

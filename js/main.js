@@ -120,6 +120,15 @@ function init() {
     applyLevel(game, els);
   });
 
+  // Who-plays-first switch: one delegated listener for the row.
+  // The game locks the choice itself once the game has started,
+  // so the buttons are disabled then and the click is a no-op.
+  els.firstSwitch.addEventListener("click", (ev) => {
+    const b = ev.target && ev.target.closest ? ev.target.closest(".first-btn") : null;
+    if (!b) return;
+    game.chooseFirst(b.dataset.first === "computer" ? "b" : "w");
+  });
+
   // Promotion chooser: one delegated listener on [data-promo].
   els.promoChoices.addEventListener("click", (ev) => handlePromoClick(els, ev));
 

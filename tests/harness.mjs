@@ -11,9 +11,12 @@
 // (promotion needs a full game to reach the last rank) is covered by the
 // state-level smoke test instead and is not claimed here.
 //
-// Usage note: the harness plays White against the computer, so any check
-// that needs a specific Black reply must pick a reply the engine is
-// forced (or near-forced) to play — see the Fool's mate check below.
+// Usage note: the harness mostly plays White against the
+// computer, so any check that needs a specific Black reply must
+// pick a reply the engine is forced (or near-forced) to play —
+// see the Fool's mate check below. The who-plays-first checks
+// also play Black (Computer first): after the computer opens,
+// e7 -> e5 is legal whatever White played first.
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 
@@ -452,6 +455,121 @@ await check("flip swaps the player bars, captured rows and clocks too (Dec 9, 20
   assert.match(l.caps[0], /Captured by computer/);
   assert.match(l.caps[1], /Captured by you/);
   assert.deepEqual(l.clocks, ["black", "white"]);
+});
+
+await check("who plays first: switch in the top bar, You first by default", async () => {
+  await resetGame(page);
+  assert.equal(await page.locator("#firstSwitch").count(), 1);
+  assert.equal(await page.locator(".first-btn").count(), 2);
+  assert.match(await page.textContent('.first-btn[data-first="you"]'), /You first/);
+  assert.match(await page.textContent('.first-btn[data-first="computer"]'), /Computer first/);
+  assert.equal(await page.locator('.first-btn[data-first="you"]').getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator('.first-btn[data-first="computer"]').getAttribute("aria-pressed"), "false");
+  assert.equal(await page.locator('.first-btn[data-first="you"]').isDisabled(), false);
+  assert.equal(await page.locator("#firstSwitch.disabled").count(), 0);
+});
+
+await check("who plays first: Computer first flips the board and the computer opens", async () => {
+  await resetGame(page);
+  await page.click('.first-btn[data-first="computer"]');
+  // The switch locks the moment the choice is made, before the
+  // computer's opening move lands.
+  assert.equal(await page.locator('.first-btn[data-first="you"]').isDisabled(), true);
+  assert.equal(await page.locator('.first-btn[data-first="computer"]').isDisabled(), true);
+  assert.equal(await page.locator("#firstSwitch.disabled").count(), 1);
+  assert.equal(await page.locator('.first-btn[data-first="computer"]').getAttribute("aria-pressed"), "true");
+  // The board flips: the top-left square is h1 and your (black)
+  // pieces are at the bottom — the bottom bar reads You, the top
+  // bar Computer.
+  assert.ok((await page.locator(".sq").first().getAttribute("aria-label"))?.startsWith("h1"));
+  const bars = await page.evaluate(() => [...document.querySelectorAll(".player-bar")].map((b) => b.textContent));
+  assert.match(bars[0], /Computer/);
+  assert.match(bars[1], /You/);
+  // The thinking dot rides with the computer's bar — now the
+  // white bar, at the top — while it opens.
+  await page.waitForFunction(
+    () => document.getElementById("barWhite")?.classList.contains("thinking"),
+    { timeout: 1000 },
+  );
+  // The computer opens as White: wait for your turn, and one
+  // white piece has left the back two ranks.
+  await page.waitForFunction(
+    () => document.getElementById("status")?.textContent?.includes("Your turn"),
+    { timeout: 15000 },
+  );
+  const whiteBack = await page.evaluate(() => {
+    let n = 0;
+    for (let s = 48; s < 64; s++) {
+      if (document.querySelector(`.sq[data-square="${s}"] img.piece-img[src*="white-"]`)) n++;
+    }
+    return n;
+  });
+  assert.equal(whiteBack, 15);
+  assert.match(await page.textContent("#statusSub"), /You are Black/);
+  // And you can now play a Black move: e7 -> e5. (Assert the pawn
+  // landed before the computer replies — the reply could capture
+  // it, e.g. dxe5 after 1. d4.)
+  await clickSquare(page, 12);
+  await clickSquare(page, 28);
+  assert.equal(await pieceOn(page, 28, "b"), 1);
+  await page.waitForFunction(
+    () => document.getElementById("status")?.textContent?.includes("Your turn"),
+    { timeout: 15000 },
+  );
+});
+
+await check("who plays first: switch locks once the game starts", async () => {
+  await resetGame(page);
+  await playMove(page, 52, 36); // e2 -> e4
+  assert.equal(await page.locator('.first-btn[data-first="you"]').isDisabled(), true);
+  assert.equal(await page.locator('.first-btn[data-first="computer"]').isDisabled(), true);
+  assert.equal(await page.locator("#firstSwitch.disabled").count(), 1);
+});
+
+await check("who plays first: Reset re-enables the switch, You first again", async () => {
+  // The game above is in progress with the switch locked.
+  await resetGame(page);
+  assert.equal(await page.locator('.first-btn[data-first="you"]').isDisabled(), false);
+  assert.equal(await page.locator('.first-btn[data-first="computer"]').isDisabled(), false);
+  assert.equal(await page.locator('.first-btn[data-first="you"]').getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#firstSwitch.disabled").count(), 0);
+  assert.equal(await page.locator(".sq .piece").count(), 32);
+});
+
+await check("who plays first: hint as Black gives a Black move", async () => {
+  await resetGame(page);
+  await page.click('.first-btn[data-first="computer"]');
+  await page.waitForFunction(
+    () => document.getElementById("status")?.textContent?.includes("Your turn"),
+    { timeout: 15000 },
+  );
+  await page.click("#hintBtn");
+  await sleep(500);
+  const sub = await page.textContent("#statusSub");
+  assert.match(sub, /Hint/);
+  // The hint highlight marks two squares (from and to) of a Black piece.
+  assert.ok((await page.locator(".sq.hintmark").count()) >= 1);
+  assert.ok((await page.locator('.sq.hintmark img.piece-img[src*="black-"]').count()) >= 1);
+});
+
+await check("who plays first: undo as Black takes back the full round", async () => {
+  await resetGame(page);
+  await page.click('.first-btn[data-first="computer"]');
+  await page.waitForFunction(
+    () => document.getElementById("status")?.textContent?.includes("Your turn"),
+    { timeout: 15000 },
+  );
+  await clickSquare(page, 12);
+  await clickSquare(page, 28); // e7 -> e5
+  assert.equal(await pieceOn(page, 28, "b"), 1); // pawn on e5, before the reply
+  await page.waitForFunction(
+    () => document.getElementById("status")?.textContent?.includes("Your turn"),
+    { timeout: 15000 },
+  );
+  await page.click("#undoBtn");
+  assert.equal(await pieceOn(page, 12, "b"), 1); // pawn back on e7
+  assert.equal(await page.locator(".sq .piece").count(), 32);
+  assert.match(await capturedPanelText(page), /None yet/);
 });
 
 await check("f3 + g4 line stays consistent (mate path is state-tested)", async () => {

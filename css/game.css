@@ -80,7 +80,8 @@
       /* ---------- Header row: title + language/sound ---------- */
       .topbar {
         display: flex;
-        align-items: baseline;
+        align-items: center;
+        flex-wrap: wrap;
         justify-content: space-between;
         gap: 12px;
         margin-bottom: 6px;
@@ -99,6 +100,28 @@
       .title-piece { width: auto; height: 34px; vertical-align: -5px; filter: drop-shadow(0 2px 2px rgba(59, 36, 14, 0.35)); }
       .label-piece { width: auto; height: 22px; vertical-align: -5px; filter: drop-shadow(0 1.5px 1.5px rgba(59, 36, 14, 0.35)); }
       .top-actions { display: flex; gap: 6px; }
+      /* ---------- Who-plays-first switch (top bar, next to the
+         title) ---------- */
+      .first-switch { display: flex; gap: 0; }
+      .first-btn {
+        border: 1px solid var(--panel-border);
+        background: var(--panel);
+        color: var(--ink);
+        padding: 6px 12px;
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+        border-radius: 0;
+      }
+      .first-btn:first-child { border-radius: 10px 0 0 10px; border-right-width: 0; }
+      .first-btn:last-child { border-radius: 0 10px 10px 0; }
+      .first-btn[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .first-btn:disabled { cursor: default; }
+      .first-switch.disabled { opacity: 0.45; }
       .icon-btn {
         width: 40px; height: 40px; min-width: 40px; min-height: 40px;
         border: 1px solid var(--panel-border);
@@ -511,6 +534,9 @@
       @media (max-width: 480px) {
         h1 { font-size: 28px; }
         .game-stats { gap: 10px; font-size: 13px; }
+        /* The switch drops to its own line so the title, switch
+           and sound/language buttons never crowd each other. */
+        .first-switch { order: 3; flex-basis: 100%; justify-content: center; }
       }
       @media (prefers-reduced-motion: reduce) {
         * { transition: none !important; }

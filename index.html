@@ -14,6 +14,18 @@
            is a compact in-page heading, not a hero. -->
       <div class="topbar">
         <h1><img class="title-piece" src="assets/white-knight-transparent.png" alt="" aria-hidden="true" draggable="false" /> <span data-i18n="title">Chess</span></h1>
+        <!-- Who plays first: a two-way switch in the top bar. "You
+             first" (you play White) or "Computer first" (the computer
+             opens as White and you play Black, at the bottom). The
+             switch locks once the game starts; Reset opens it again.
+             See js/state.js chooseFirst and js/view.js
+             applyFirstSwitch. -->
+        <div class="first-switch" id="firstSwitch" role="group" aria-label="Who plays first">
+          <button class="first-btn" type="button" data-first="you" aria-pressed="true"
+            title="Who plays first — locked once the game starts"><span data-i18n="youFirst">You first</span></button>
+          <button class="first-btn" type="button" data-first="computer" aria-pressed="false"
+            title="Who plays first — locked once the game starts"><span data-i18n="computerFirst">Computer first</span></button>
+        </div>
         <div class="top-actions">
           <!-- Sound button: the Cross Math game's .sound-btn
                styling — blue glyph, 8px/10px padding, 20px icon —
@@ -102,7 +114,7 @@
                barBlack above) so the flip layout can move the whole
                row-set with the board. -->
           <div class="player-bar" id="barWhite">
-            <span class="who"><img class="label-piece" src="assets/white-pawn-transparent.png" alt="" aria-hidden="true" draggable="false" /> <span id="bottomWhoLabel">You</span></span>
+            <span class="who"><img class="label-piece" src="assets/white-pawn-transparent.png" alt="" aria-hidden="true" draggable="false" /> <span id="bottomWhoLabel">You</span> <span class="thinking-dot" data-i18n="thinking">· thinking…</span></span>
             <span class="clock" id="clockWhite">0:00</span>
           </div>
 
@@ -140,7 +152,7 @@
     <div class="overlay" id="resetOverlay">
       <div class="confirm-box" role="alertdialog" aria-labelledby="resetTitle" aria-describedby="resetText">
         <h2 id="resetTitle" data-i18n="resetTitle">Reset this game?</h2>
-        <p id="resetText" data-i18n="resetText">Resetting restarts from the starting position at the same level, and the captured pieces and clocks start over.</p>
+        <p id="resetText" data-i18n="resetText">Resetting restarts from the starting position at the same level, and the captured pieces and clocks start over. You can choose again who plays first.</p>
         <div class="confirm-actions">
           <button class="confirm-btn" id="resetNoBtn" data-i18n="no">No</button>
           <button class="confirm-btn primary" id="resetYesBtn" data-i18n="yes">Yes</button>

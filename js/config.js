@@ -91,34 +91,39 @@ export const CONFIG = Object.freeze({
   // to below the pointer instead of above it.
   TOOLTIP_FLIP_Y_PX: 76,
 
-  // ---- Sound (wooden thock, built with WebAudio; no audio files) ----
-  // The move sound is a wooden thock in three layers that all start
-  // together: a burst of noise through a band-pass filter (the sharp
-  // click of wood on wood), a low sine thump whose pitch drops as it
-  // fades (the weight of the piece landing), and a quiet mid-range
-  // resonance (the hollow body of the piece). Captures land heavier
-  // (CAPTURE_STRENGTH). Check / checkmate add sine chimes on top of
-  // the thock; the win/lose arpeggios step one note at a time.
-  // The click: decaying noise, band-passed to the bright range.
-  THOCK_CLICK_FREQ: 1700, THOCK_CLICK_Q: 0.9, THOCK_CLICK_GAIN: 0.42, THOCK_CLICK_DUR: 0.09,
-  // The thump: a low sine dropping in pitch as it decays.
-  THOCK_THUMP_START_FREQ: 190, THOCK_THUMP_END_FREQ: 72,
-  THOCK_THUMP_PITCH_DUR: 0.13, THOCK_THUMP_GAIN: 0.36, THOCK_THUMP_GAIN_DUR: 0.16,
-  THOCK_THUMP_STOP: 0.18,
-  // The body: a quiet, quickly-fading mid resonance.
-  THOCK_BODY_START_FREQ: 430, THOCK_BODY_END_FREQ: 260,
-  THOCK_BODY_PITCH_DUR: 0.07, THOCK_BODY_GAIN: 0.10, THOCK_BODY_GAIN_DUR: 0.08,
-  THOCK_BODY_STOP: 0.10,
-  // A capture lands a little heavier than a plain move.
+  // ---- Sound (quick bell-like ring, built with WebAudio; no audio files) ----
+  // The move sound is a quick ring, built from four sine partials
+  // that all start together: the fundamental (C6, 1046.5 Hz),
+  // which carries the pitch and rings the longest, and three
+  // quieter, higher partials that fade faster, the way the bright
+  // overtones of a struck bell die away first. Captures ring a
+  // little stronger (CAPTURE_STRENGTH). Check / checkmate add sine
+  // chimes on top of the ring; the win/lose arpeggios step one
+  // note at a time. (Dec 10, 2026: the ring replaces the wooden
+  // thock Jeff chose Dec 9 — same call sites, different sound.)
+  // [frequency in Hz, peak gain, seconds until silent] per
+  // partial; the fundamental rings longest, the top partial
+  // shortest. Each inner array is frozen too, like LEVELS.
+  RING_PARTIALS: Object.freeze([
+    Object.freeze([1046.5, 0.18, 0.38]),   // fundamental: the ring itself
+    Object.freeze([2093, 0.07, 0.22]),     // octave partial
+    Object.freeze([2637, 0.04, 0.14]),     // bright upper partial
+    Object.freeze([3520, 0.02, 0.09]),     // faintest top sparkle
+  ]),
+  // RING_ATTACK_S: a 5 ms attack keeps the ring from starting with
+  // a click; RING_STOP_EXTRA_S: the oscillators stop a little after
+  // their gain has faded, so nothing is cut off mid-decay.
+  RING_ATTACK_S: 0.005, RING_STOP_EXTRA_S: 0.02,
+  // A capture rings a little stronger than a plain move.
   CAPTURE_STRENGTH: 1.15,
-  // Check: a higher double beep on top of the thock — the first
-  // beep lands CHECK_FIRST_DELAY_MS after the thock, the second
+  // Check: a higher double beep on top of the ring — the first
+  // beep lands CHECK_FIRST_DELAY_MS after the ring, the second
   // (quieter) one at CHECK_SECOND_DELAY_MS.
   CHECK_FREQ: 660, CHECK_DUR: 0.14, CHECK_GAIN: 0.09,
   CHECK_SECOND_DUR: 0.1, CHECK_SECOND_GAIN: 0.07,
   CHECK_FIRST_DELAY_MS: 110, CHECK_SECOND_DELAY_MS: 240,
   // Win: an ascending major arpeggio (C-E-G); lose: descending.
-  // The first note lands WIN_SOUND_START_MS after the thock, then
+  // The first note lands WIN_SOUND_START_MS after the ring, then
   // one note every WIN_SOUND_STEP_MS.
   WIN_FREQS: Object.freeze([523, 659, 784]),
   WIN_DUR: 0.18, WIN_GAIN: 0.09,

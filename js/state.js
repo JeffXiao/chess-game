@@ -50,6 +50,17 @@ export class ChessGame {
     this.hintsUsed = 0;
     this.hintSan = null;         // SAN + squares of the hint on show, so a
     this.hintFromTo = null;      // language switch can re-say it in the new language
+    // Who plays first: the human's colour this game ("w" when you
+    // play first, "b" when the computer opens). Everything that
+    // follows the player — input, Hint, Undo, the bar labels, the
+    // thinking dot — keys off this, not off White.
+    this.humanColor = "w";
+    // True once the first move has been played (or the computer has
+    // been asked to open): the who-plays-first switch locks. Reset
+    // — or Undo all the way back to the starting position — opens
+    // it again.
+    this.started = false;
+    this.hintColor = null;   // colour the shown hint belongs to
     this.resultInfo = null;      // gameResult() of a finished game, for the same reason
     this.capturedByWhite = [];   // black pieces White has captured (letters)
     this.capturedByBlack = [];
@@ -117,10 +128,28 @@ export class ChessGame {
   // definition of "the player may not act right now". Undo is the
   // deliberate exception — it has its own guard, because undoing
   // after checkmate must still work (it reopens the game).
-  // Only White is human, so Black's turn is blocked.
+  // Only the human's side may move, so the computer's turn is
+  // blocked whichever colour it is playing.
   isInputBlocked() {
     if (this.over || this.thinking || !!this.pendingPromo || this.resetConfirmOpen) return true;
-    return this.engineState.turn !== "w";
+    return !this.humanToMove();
+  }
+
+  // Is it the human's turn? The human plays White when they play
+  // first and Black when the computer opens — so "your turn" is
+  // the turn of humanColor, not always White.
+  humanToMove() { return this.engineState.turn === this.humanColor; }
+
+  // Has the human played at least one move yet? As White that is
+  // any move at all; as Black the computer's opening move doesn't
+  // count, so the first Black move is the second ply. (Undo's
+  // guard: the computer's opening move can't be taken back on its
+  // own, and the switch stays locked until a full round is undone
+  // back to the start.)
+  humanHasMoved() {
+    return this.humanColor === "w"
+      ? this.engineState.history.length >= 1
+      : this.engineState.history.length >= 2;
   }
 
   setStatus(main, sub) {
@@ -130,28 +159,32 @@ export class ChessGame {
 
   // The end-of-game message for a gameResult(), in the current
   // language. Kept separate so a language switch can re-say it.
-  // Checkmate names the winner: you, or the computer.
-  // Draws are the same either way.
+  // Checkmate names the winner: you, or the computer — whichever
+  // colour the human is playing this game. Draws are the same
+  // either way.
   resultMessage(res) {
-    if (res.result === "1-0") return this.t("youWin");
-    if (res.result === "0-1") return this.t("computerWins");
+    if (res.result === "1-0" || res.result === "0-1") {
+      const winner = res.result === "1-0" ? "w" : "b";
+      return winner === this.humanColor ? this.t("youWin") : this.t("computerWins");
+    }
     return this.t(res.reason === "stalemate" ? "drawStalemate" :
                  res.reason === "fifty" ? "drawFifty" :
                  res.reason === "material" ? "drawMaterial" : "drawRepetition");
   }
 
   // The status line for the side to move, in the current language:
-  // White is "you" and Black is the computer thinking, with a
-  // check variant for your turn. Every place that says whose turn
-  // it is goes through here, so the wording can never disagree.
+  // the human's turn is "your turn" (with a check variant) and the
+  // computer's turn is "Computer is thinking…", whichever colour
+  // each side is playing. Every place that says whose turn it is
+  // goes through here, so the wording can never disagree.
   turnStatus() {
     const st = this.engineState;
-    if (st.turn === "b") return this.t("computerTurn");
-    return inCheck(st.board, "w") ? this.t("yourTurnCheck") : this.t("yourTurn");
+    if (!this.humanToMove()) return this.t("computerTurn");
+    return inCheck(st.board, st.turn) ? this.t("yourTurnCheck") : this.t("yourTurn");
   }
 
   // The hint's second status line, re-said in the current
-  // language: the hint is always White's.
+  // language: the hint is always the human's move.
   hintSubText() {
     if (!this.hintMove || !this.hintSan) return "";
     return this.t("hintText")(this.hintSan, this.hintFromTo);
@@ -182,13 +215,16 @@ export class ChessGame {
     this.engineState = initialState();
     this.engineState.posCounts[positionKey(this.engineState)] = 1;
     this.selected = -1; this.selectedMoves = []; this.lastMove = null; this.hintMove = null;
-    this.hintSan = null; this.hintFromTo = null; this.resultInfo = null;
+    this.hintSan = null; this.hintFromTo = null; this.hintColor = null; this.resultInfo = null;
     this.over = false; this.thinking = false; this.pendingPromo = null;
     this.clocks = { w: 0, b: 0 }; this.clockStarted = false; this.hintsUsed = 0;
     this.capturedByWhite = []; this.capturedByBlack = [];
     this.dragFrom = -1; this.dragHover = -1;
     this.resetConfirmOpen = false;
-    // White moves first; you are White.
+    // A fresh game starts in the choosing state: you are White,
+    // the board is unflipped, and the who-plays-first switch is
+    // open again (see chooseFirst).
+    this.humanColor = "w"; this.started = false; this.flipped = false;
     this.setStatus(this.turnStatus(), this.t("gameStarted"));
     this.notify();
   }
@@ -205,8 +241,10 @@ export class ChessGame {
     st.posCounts[key] = (st.posCounts[key] || 0) + 1;
     this.lastMove = { from: m.from, to: m.to };
     this.selected = -1; this.selectedMoves = []; this.hintMove = null;
-    this.hintSan = null; this.hintFromTo = null;
+    this.hintSan = null; this.hintFromTo = null; this.hintColor = null;
     this.clockStarted = true;
+    // The first move played locks the who-plays-first switch.
+    this.started = true;
     if (m.captured) {
       if (mover === "w") this.capturedByWhite.push(m.captured);
       else this.capturedByBlack.push(m.captured);
@@ -214,19 +252,22 @@ export class ChessGame {
     // Sound: check and checkmate outrank capture, capture outranks move.
     const res = gameResult(st);
     if (this.audio) {
-      if (res && res.reason === "checkmate") this.audio.play(mover === "w" ? "win" : "lose");
+      if (res && res.reason === "checkmate") this.audio.play(mover === this.humanColor ? "win" : "lose");
       else if (san.indexOf("+") >= 0 || san.indexOf("#") >= 0) this.audio.play("check");
       else if (m.captured) this.audio.play("capture");
       else this.audio.play("move");
     }
     this.notify();
     if (res) { this.finishGame(res); return; }
-    // Black's turn starts a computer reply.
-    if (st.turn === "b") {
+    // The computer's turn starts a computer reply; your turn says
+    // so — and right after the computer's opening move as White
+    // the note says you are Black, so the flipped board makes sense.
+    if (!this.humanToMove()) {
       this.setStatus(this.t("computerTurn"), "");
       this.computerMoveSoon();
     } else {
-      this.setStatus(this.turnStatus(), "");
+      const openingNote = st.history.length === 1 && mover !== this.humanColor;
+      this.setStatus(this.turnStatus(), openingNote ? this.t("gameStartedBlack") : "");
     }
     this.notify();
   }
@@ -265,7 +306,7 @@ export class ChessGame {
         // this guard a timer left over from an old position would
         // play the side-to-move's best move as if the computer
         // had played it.
-        if (this.over || this.engineState.turn !== "b") {
+        if (this.over || this.humanToMove()) {
           this.notify();
           return;
         }
@@ -309,9 +350,8 @@ export class ChessGame {
     // Tapping a highlighted target square makes the move.
     if (this.tryMoveSelectedTo(sq)) return true;
     const p = this.engineState.board[sq];
-    // The selectable pieces are the side to move's: White's, since
-    // only White is human (the guard above already stopped
-    // Black's turn).
+    // The selectable pieces are the side to move's: yours, since
+    // the guard above already stopped the computer's turn.
     const side = this.engineState.turn;
     if (p && p[0] === side) {
       this.selected = sq;
@@ -360,7 +400,10 @@ export class ChessGame {
   // blocks it.
   undoRound() {
     const st = this.engineState;
-    if (!st.history.length) return;
+    // Nothing of yours to take back yet: at the start, or as Black
+    // after only the computer's opening move — that move can't be
+    // taken back on its own (see humanHasMoved).
+    if (!this.humanHasMoved()) return;
     // Taking back the round also takes back the computer's reply —
     // including one still waiting to be played. (The Undo button is
     // disabled while the computer thinks, but the action itself must
@@ -370,7 +413,7 @@ export class ChessGame {
     // Normally 2 plies, so it is your turn again — 1 ply when it
     // is somehow the computer's turn, e.g. undo pressed right
     // after your move was played but before the reply arrived.
-    const steps = Math.min(st.turn === "w" ? 2 : 1, st.history.length);
+    const steps = Math.min(this.humanToMove() ? 2 : 1, st.history.length);
     for (let i = 0; i < steps; i++) {
       const undo = st.history[st.history.length - 1];
       const m = undo.move;
@@ -386,8 +429,11 @@ export class ChessGame {
     this.over = false;
     this.resultInfo = null;
     this.selected = -1; this.selectedMoves = []; this.hintMove = null;
-    this.hintSan = null; this.hintFromTo = null;
+    this.hintSan = null; this.hintFromTo = null; this.hintColor = null;
     this.lastMove = null;
+    // Undo all the way back to the starting position reopens the
+    // who-plays-first choice: the game hasn't started again.
+    if (!st.history.length) this.started = false;
     this.setStatus(this.turnStatus(), this.t("undone"));
     this.notify();
   }
@@ -405,15 +451,15 @@ export class ChessGame {
   }
 
   // ---------- Hint ----------
-  // Best move for the player (White): the hint is worked out after
+  // Best move for the player: the hint is worked out after
   // a short delay, and only ever shown for the exact position the
-  // player asked about.
+  // player asked about — whichever colour the player is.
   requestHint() {
     const st = this.engineState;
-    // Black's turn belongs to the computer, so there is nothing
-    // to hint then; the hint is White's only.
+    // The computer's turn belongs to the computer, so there is
+    // nothing to hint then; the hint is the human's only.
     if (this.over || this.thinking) return;
-    if (st.turn !== "w") return;
+    if (!this.humanToMove()) return;
     const side = st.turn;
     this.hintsUsed += 1;
     // Remember the exact position the player asked about, so a
@@ -438,6 +484,7 @@ export class ChessGame {
       const san = toSAN(st, m);
       this.hintSan = san;
       this.hintFromTo = squareName(m.from) + " → " + squareName(m.to);
+      this.hintColor = side;
       this.setStatus(this.turnStatus(), this.hintSubText());
       this.notify();
     }, CONFIG.HINT_DELAY_MS);
@@ -476,6 +523,33 @@ export class ChessGame {
       this.t("levelNow")(name)
     );
     this.notify();
+  }
+
+  // ---------- Who plays first ----------
+  // Choose who opens the game, before it starts: "w" (you play
+  // first, as White, your pieces at the bottom) or "b" (the
+  // computer opens as White and you play Black). Choosing
+  // "Computer first" flips the board so your (Black) pieces are
+  // at the bottom, locks the switch, and starts the computer's
+  // opening move right away. Once the game has started the choice
+  // is locked — Reset (or Undo back to the start) opens it again.
+  chooseFirst(color) {
+    if (this.started || this.thinking) return;
+    this.humanColor = color;
+    this.flipped = color === "b";
+    this.selected = -1; this.selectedMoves = []; this.hintMove = null;
+    this.hintSan = null; this.hintFromTo = null; this.hintColor = null;
+    if (color === "b") {
+      // The computer is about to open: the game has started, so
+      // the switch locks now (before the move lands).
+      this.started = true;
+      this.setStatus(this.t("computerTurn"), this.t("gameStartedBlack"));
+      this.notify();
+      this.computerMoveSoon();
+    } else {
+      this.setStatus(this.turnStatus(), this.t("gameStarted"));
+      this.notify();
+    }
   }
 
   // ---------- Reset (like the crossword game's Reset) ----------

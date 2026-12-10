@@ -71,6 +71,8 @@ export function collectElements() {
     soundBtn: $("soundBtn"), resetBtn: $("resetBtn"),
     hintBtn: $("hintBtn"), flipBtn: $("flipBtn"),
     resetYesBtn: $("resetYesBtn"), resetNoBtn: $("resetNoBtn"),
+    firstSwitch: $("firstSwitch"),
+    firstBtns: document.querySelectorAll(".first-btn"),
     levels: document.querySelector(".levels")
   };
 }
@@ -99,15 +101,15 @@ export function buildBoard(els, handlers) {
 // ---------- Flip layout ----------
 // Flipping the board swaps which side sits on top — but the
 // player bars, captured rows and clocks are all written by
-// colour, never by screen position: applyPlayerLabels always
-// puts "Computer" on topWhoLabel and "You" on bottomWhoLabel,
+// colour, never by screen position: applyPlayerLabels names
+// each bar by its colour's side (the human's bar reads "You"),
 // renderCaptured fills capturedByBlack and capturedByWhite,
 // renderClocks fills clockBlack and clockWhite, and the
-// thinking dot is toggled on barBlack. If the rows stayed
-// where they are, a flip would leave "Computer" on top while
-// the computer's (black) pieces are at the bottom — the bug
-// Jeff reported Dec 9, 2026: the board flipped, the names did
-// not.
+// thinking dot is toggled on the computer's bar. If the rows
+// stayed where they are, a flip would leave "Computer" on top
+// while the computer's (black) pieces are at the bottom — the
+// bug Jeff reported Dec 9, 2026: the board flipped, the names
+// did not.
 //
 // Instead of teaching every one of those writers about the
 // flip, the rows themselves move: the five blocks around the
@@ -222,6 +224,12 @@ export function render(game, els) {
   // first paint as well as every later flip, and the guard in
   // applyFlipLayout keeps ordinary renders from touching it.
   applyFlipLayout(game, els);
+  // The bar and captured-row labels follow the human's side, so
+  // they must be re-said on every render, not only on a language
+  // switch: choosing "Computer first" renames the bars (the black
+  // bar becomes "You") without any language change.
+  applyPlayerLabels(game, els);
+  applyFirstSwitch(game, els);
   const st = game.engineState;
   const boardEl = els.board;
   const legalTargets = {};
@@ -258,8 +266,14 @@ export function render(game, els) {
   // (Dec 4, 2026), so there is no tilt or view label to apply here.
   setStatus(els, game.statusMain, game.statusSub);
   // The thinking dot and the reset dialog follow the game state,
-  // so they can never disagree with it.
-  if (els.barBlack) els.barBlack.classList.toggle("thinking", game.thinking);
+  // so they can never disagree with it. The dot sits on the
+  // computer's bar, whichever colour the computer is playing this
+  // game (Black when you play first, White when the computer
+  // opens) — the other bar never thinks.
+  const computerBar = game.humanColor === "w" ? els.barBlack : els.barWhite;
+  const humanBar = game.humanColor === "w" ? els.barWhite : els.barBlack;
+  if (computerBar) computerBar.classList.toggle("thinking", game.thinking);
+  if (humanBar) humanBar.classList.toggle("thinking", false);
   if (els.resetOverlay) els.resetOverlay.classList.toggle("open", game.resetConfirmOpen);
   if (game.over && game.resultInfo) showBanner(els, resultMessage(game, game.resultInfo));
   else hideBanner(els);
@@ -345,15 +359,33 @@ export function resultMessage(game, res) {
 
 // ---------- Language ----------
 // The player bars and captured rows are named with ids, not
-// data-i18n keys, so a language switch re-says them here:
-// "Computer" / "You" and "Captured by computer" /
-// "Captured by you".
+// data-i18n keys, so a language switch re-says them here — and
+// so does every render, because choosing "Computer first"
+// renames them too (the black bar becomes "You"). The labels
+// follow the human's side, not the screen position: the bar
+// holding the human's colour reads "You" and its captured row
+// reads "Captured by you", whichever colour that is.
 export function applyPlayerLabels(game, els) {
   if (!els.topWhoLabel) return; // called from applyLang during init
-  els.topWhoLabel.textContent = game.t("computer");
-  els.bottomWhoLabel.textContent = game.t("you");
-  els.capturedTopLabel.textContent = game.t("capturedByComputer");
-  els.capturedBottomLabel.textContent = game.t("capturedByYou");
+  els.topWhoLabel.textContent = game.humanColor === "b" ? game.t("you") : game.t("computer");
+  els.bottomWhoLabel.textContent = game.humanColor === "w" ? game.t("you") : game.t("computer");
+  els.capturedTopLabel.textContent = game.humanColor === "b" ? game.t("capturedByYou") : game.t("capturedByComputer");
+  els.capturedBottomLabel.textContent = game.humanColor === "w" ? game.t("capturedByYou") : game.t("capturedByComputer");
+}
+
+// ---------- Who-plays-first switch ----------
+// The switch shows the current choice and locks (both buttons
+// disabled, switch dimmed) once the game has started. It unlocks
+// again on Reset, or if Undo takes the game all the way back to
+// the starting position.
+export function applyFirstSwitch(game, els) {
+  if (!els.firstBtns || !els.firstSwitch) return; // render can run before init wires it
+  els.firstBtns.forEach((b) => {
+    const chosen = (b.dataset.first === "you") === (game.humanColor === "w");
+    b.setAttribute("aria-pressed", chosen ? "true" : "false");
+    b.disabled = game.started;
+  });
+  els.firstSwitch.classList.toggle("disabled", game.started);
 }
 
 export function applyLang(game, els) {
@@ -388,7 +420,10 @@ export function applyLevel(game, els) {
 }
 
 export function refreshUndoBtn(game, els) {
-  els.undoBtn.disabled = !game.engineState || !game.engineState.history.length || game.thinking;
+  // Undo is possible once the human has a move to take back: as
+  // White any move at all, as Black only after your first Black
+  // move (the computer's opening move alone can't be undone).
+  els.undoBtn.disabled = !game.engineState || !game.humanHasMoved() || game.thinking;
 }
 
 // ---------- Promotion chooser ----------
@@ -405,8 +440,7 @@ export function openPromo(game, els, promos, onChoose) {
   const box = els.promoChoices;
   box.textContent = "";
   // The chooser shows the promoting side's own colour — the side
-  // to move is the promoter, since the move hasn't been played yet
-  // (the player's pawn promotes to a white piece).
+  // to move is the promoter, since the move hasn't been played yet.
   const color = game.engineState.turn;
   promos.forEach((m) => {
     const b = document.createElement("button");

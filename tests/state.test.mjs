@@ -420,3 +420,170 @@ test("captured panel: both sides' captures, lead, undo and new game clear it", (
   assert.deepEqual(trayContents(els.capturedByBlack), { pieces: [], noneYet: "None yet" });
   assert.equal(els.diffWhite.textContent, "");
 });
+
+// ---------- Who plays first (Dec 10, 2026) ----------
+// The top-bar switch lets the human choose: "You first" (White,
+// the default) or "Computer first" (the computer opens as White
+// and you play Black, at the bottom). Once the game starts the
+// switch locks; Reset — or Undo back to the start — opens it
+// again. The bars, captured rows, clocks, Hint and Undo all
+// follow the human's side.
+test("chooseFirst('b'): board flips, computer opens as White, bars rename", async () => {
+  const { game, els } = freshGame();
+  game.chooseFirst("b");
+  assert.equal(game.humanColor, "b");
+  assert.equal(game.flipped, true);
+  assert.equal(game.started, true);
+  assert.equal(game.engineState.turn, "w"); // computer to open
+  assert.equal(els.status.textContent, "Computer is thinking…");
+  assert.match(els.statusSub.textContent, /You are Black/);
+  // The switch locks the moment the choice is made.
+  assert.ok(els.firstSwitch.classList.contains("disabled"));
+  // The bars rename by side, not by screen position: the black
+  // bar (topWhoLabel) is yours now, the white bar the computer's.
+  assert.equal(els.topWhoLabel.textContent, "You");
+  assert.equal(els.bottomWhoLabel.textContent, "Computer");
+  assert.equal(els.capturedTopLabel.textContent, "Captured by you");
+  assert.equal(els.capturedBottomLabel.textContent, "Captured by computer");
+  // Nothing of yours to take back yet: Undo is disabled until
+  // your first Black move.
+  assert.equal(els.undoBtn.disabled, true);
+  // The computer opens after its thinking pause.
+  await sleep(900);
+  assert.equal(game.engineState.history.length, 1);
+  assert.equal(game.engineState.turn, "b");
+  assert.equal(els.status.textContent, "Your turn");
+  // One white piece has left the back two ranks.
+  assert.equal(
+    game.engineState.board.slice(48).filter((p) => p && p[0] === "w").length,
+    15,
+  );
+});
+
+test("chooseFirst('w') keeps you White and the switch open", () => {
+  const { game, els } = freshGame();
+  game.chooseFirst("w");
+  assert.equal(game.humanColor, "w");
+  assert.equal(game.flipped, false);
+  assert.equal(game.started, false);
+  assert.equal(game.engineState.turn, "w");
+  assert.equal(els.status.textContent, "Your turn");
+  assert.match(els.statusSub.textContent, /You are White/);
+  assert.equal(els.firstSwitch.classList.contains("disabled"), false);
+  assert.equal(els.topWhoLabel.textContent, "Computer");
+  assert.equal(els.bottomWhoLabel.textContent, "You");
+});
+
+test("chooseFirst is ignored once the game has started", () => {
+  const { game } = freshGame();
+  play(game, 52, 36); // e4
+  assert.equal(game.started, true);
+  game.chooseFirst("b");
+  assert.equal(game.humanColor, "w");
+  assert.equal(game.flipped, false);
+});
+
+test("humanHasMoved as Black: not after the opening, yes after your first Black move", async () => {
+  const { game } = freshGame();
+  game.chooseFirst("b");
+  assert.equal(game.humanHasMoved(), false);
+  await sleep(900); // computer opens
+  assert.equal(game.engineState.history.length, 1);
+  assert.equal(game.humanHasMoved(), false); // the opening doesn't count
+  play(game, 12, 28); // e7 -> e5 (legal after any White first move)
+  assert.equal(game.humanHasMoved(), true);
+});
+
+test("undo as Black takes back the full round, and can't take back the opening alone", async () => {
+  const { game } = freshGame();
+  game.chooseFirst("b");
+  await sleep(900); // computer opens
+  play(game, 12, 28); // e7 -> e5
+  await sleep(900); // computer replies
+  assert.equal(game.engineState.history.length, 3);
+  game.undoRound();
+  assert.equal(game.engineState.history.length, 1); // round gone, opening stays
+  assert.equal(game.engineState.board[12], "bP"); // pawn back on e7
+  assert.equal(game.engineState.turn, "b");
+  assert.equal(game.started, true); // still started — the opening is on the board
+  // The opening alone can't be undone: nothing of yours to take back.
+  game.undoRound();
+  assert.equal(game.engineState.history.length, 1);
+});
+
+test("undo to the start reopens the who-plays-first choice", async () => {
+  const { game } = freshGame();
+  play(game, 52, 36); // e4
+  await sleep(900); // computer replies
+  assert.equal(game.started, true);
+  game.undoRound();
+  assert.equal(game.engineState.history.length, 0);
+  assert.equal(game.started, false);
+  // And the choice can be made again from there.
+  game.chooseFirst("b");
+  assert.equal(game.humanColor, "b");
+  assert.equal(game.flipped, true);
+});
+
+test("hint as Black gives a Black move", async () => {
+  const { game, els } = freshGame();
+  game.chooseFirst("b");
+  await sleep(900); // computer opens
+  game.requestHint();
+  await sleep(700); // hint delay (30 ms) + depth-3 search
+  assert.ok(game.hintMove);
+  const piece = game.engineState.board[game.hintMove.from];
+  assert.ok(piece && piece[0] === "b", "hint must point at a Black piece");
+  assert.equal(game.hintColor, "b");
+  assert.match(els.statusSub.textContent, /Hint/);
+});
+
+test("resultMessage names the winner by your colour, not by White", () => {
+  const { game } = freshGame();
+  // As Black (computer first): a 0-1 is your win, a 1-0 the computer's.
+  game.humanColor = "b";
+  assert.equal(game.resultMessage({ result: "0-1", reason: "checkmate" }), "Checkmate — you win!");
+  assert.equal(game.resultMessage({ result: "1-0", reason: "checkmate" }), "Checkmate — the computer wins");
+  // As White (the default) the same results read the other way round.
+  game.humanColor = "w";
+  assert.equal(game.resultMessage({ result: "1-0", reason: "checkmate" }), "Checkmate — you win!");
+  assert.equal(game.resultMessage({ result: "0-1", reason: "checkmate" }), "Checkmate — the computer wins");
+});
+
+test("newGame resets the choice: back to White, switch open", async () => {
+  const { game, els } = freshGame();
+  game.chooseFirst("b");
+  await sleep(900); // computer opens
+  assert.equal(game.engineState.history.length, 1);
+  game.newGame();
+  assert.equal(game.humanColor, "w");
+  assert.equal(game.flipped, false);
+  assert.equal(game.started, false);
+  assert.equal(game.engineState.history.length, 0);
+  assert.equal(game.engineState.turn, "w");
+  assert.equal(els.topWhoLabel.textContent, "Computer");
+  assert.equal(els.bottomWhoLabel.textContent, "You");
+  assert.equal(els.firstSwitch.classList.contains("disabled"), false);
+});
+
+test("applyFirstSwitch: pressed state and lock follow the game", () => {
+  const { game } = freshGame();
+  const youBtn = makeEl("button"); youBtn.dataset.first = "you";
+  const compBtn = makeEl("button"); compBtn.dataset.first = "computer";
+  const sw = makeEl("div");
+  const els2 = { firstSwitch: sw, firstBtns: [youBtn, compBtn] };
+  view.applyFirstSwitch(game, els2);
+  assert.equal(youBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(compBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(youBtn.disabled, false);
+  assert.equal(compBtn.disabled, false);
+  assert.equal(sw.classList.contains("disabled"), false);
+  // Computer first: the pressed button flips and the switch locks.
+  game.chooseFirst("b");
+  view.applyFirstSwitch(game, els2);
+  assert.equal(youBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(compBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(youBtn.disabled, true);
+  assert.equal(compBtn.disabled, true);
+  assert.equal(sw.classList.contains("disabled"), true);
+});

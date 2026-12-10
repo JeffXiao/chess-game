@@ -58,9 +58,8 @@ export class DragController {
     const sq = this.squareFromClient(ev.clientX, ev.clientY);
     if (sq < 0) return;
     const p = this.game.engineState.board[sq];
-    // Only the side to move's pieces can be picked up: White's,
-    // since only White is human (the guard above already stopped
-    // Black's turn).
+    // Only the side to move's pieces can be picked up: yours,
+    // since the guard above already stopped the computer's turn.
     const side = this.game.engineState.turn;
     if (!p || p[0] !== side) return;
     this.drag = {
