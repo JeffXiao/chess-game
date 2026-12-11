@@ -190,6 +190,60 @@
       .lang-btn { color: var(--sort-ink); padding: 8px 10px; justify-content: center; gap: 6px; width: auto; min-width: 0; }
       .lang-btn svg { width: 20px; height: 20px; display: block; flex: none; }
       .lang-btn .lang-code { font-size: 13px; line-height: 1; color: var(--ink); }
+      /* ---------- Fullscreen button (Dec 10, 2026) ----------
+         The Cross Math game's fullscreen button, copied as-is:
+         blue glyph, 8px/10px padding, 20px icon, and only the
+         glyph swaps (expand arrows normally, collapse arrows
+         while fullscreen) — the button itself never highlights
+         or dims, driven by aria-pressed like the sound button. */
+      .fullscreen-btn { color: var(--sort-ink); padding: 8px 10px; justify-content: center; width: auto; min-width: 0; }
+      .fullscreen-btn svg { width: 20px; height: 20px; display: block; flex: none; }
+      .fullscreen-btn .icon-fullscreen-exit { display: none; }
+      .fullscreen-btn[aria-pressed="true"] .icon-fullscreen { display: none; }
+      .fullscreen-btn[aria-pressed="true"] .icon-fullscreen-exit { display: block; }
+      /* ---------- Fullscreen layout (Dec 10, 2026) ----------
+         Applied both via the :fullscreen pseudo-class (the
+         fullscreen element is <html>) and via the .is-fullscreen
+         class the view toggles on <body> from fullscreenchange,
+         so the layout follows the real state however it was
+         entered or left (button, Esc, F11). In fullscreen the
+         column widens from 620px to 760px and centres, so the
+         board grows with it — no explicit board size is set,
+         the board is width:100% with aspect-ratio 1/1 inside
+         .board-frame. */
+      :fullscreen { background: var(--bg); overflow-x: hidden; overflow-y: auto; }
+      :fullscreen .wrap,
+      body.is-fullscreen .wrap {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        max-width: 760px;
+        padding-top: max(18px, env(safe-area-inset-top));
+        padding-bottom: max(28px, env(safe-area-inset-bottom), var(--bottom-padding, 0px));
+        padding-left: max(14px, env(safe-area-inset-left));
+        padding-right: max(14px, env(safe-area-inset-right));
+      }
+      /* ---------- Expanded fallback (Dec 10, 2026) ----------
+         Used when the Fullscreen API is denied (the app frame
+         reports fullscreenEnabled === false): the game instead
+         fills the whole frame in-page. The wrap goes fixed
+         full-frame while the .is-fullscreen rules above —
+         toggled together with .is-expanded — keep the centred
+         760px column layout; the button or Esc collapses it.
+         z-index 40 stays below the promotion/reset overlays
+         (z-index 50, outside .wrap) and the win overlay
+         (z-index 80), so those still open on top. */
+      body.is-expanded { overflow: hidden; }
+      body.is-expanded .wrap {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        margin: 0 auto;
+        overflow-y: auto;
+        background: var(--bg);
+      }
       .icon-btn:disabled { opacity: 0.4; cursor: default; }
       .icon-btn:active:not(:disabled) { transform: translateY(1px); }
 

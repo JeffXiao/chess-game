@@ -20,6 +20,10 @@ export const I18N = {
     youFirst: "You first", computerFirst: "Computer first",
     timeLabel: "Time", hintsLabel: "Hints",
     undo: "Undo", hint: "Hint", flip: "Flip board",
+    // Fullscreen button (Dec 10, 2026): the label is set
+    // imperatively on aria-label/title by updateFullscreenButton,
+    // so it follows the language and the fullscreen state.
+    fullscreenLabel: "Full screen", fullscreenExitLabel: "Exit full screen",
     capturedByYou: "Captured by you", capturedByComputer: "Captured by computer",
     noCapturesYet: "None yet",
     promoteTo: "Promote to",
@@ -58,6 +62,9 @@ export const I18N = {
     youFirst: "你先走", computerFirst: "电脑先走",
     timeLabel: "时间", hintsLabel: "提示",
     undo: "悔棋", hint: "提示", flip: "翻转棋盘",
+    // 全屏按钮(2026年12月10日):标签由 updateFullscreenButton
+    // 根据当前语言和全屏状态写到 aria-label/title 上。
+    fullscreenLabel: "全屏", fullscreenExitLabel: "退出全屏",
     capturedByYou: "你吃掉的棋子", capturedByComputer: "电脑吃掉的棋子",
     noCapturesYet: "尚未吃子",
     promoteTo: "升变为",

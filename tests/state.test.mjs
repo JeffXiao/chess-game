@@ -125,6 +125,15 @@ globalThis.document = {
   querySelectorAll: () => [],
   createElement: (tag) => makeEl(tag),
   documentElement: makeEl("html"),
+  // Fullscreen (Dec 10, 2026): the view reads fullscreenElement
+  // and toggles classes on body, and toggleFullscreen calls
+  // requestFullscreen on documentElement / exitFullscreen on
+  // the document. The stub starts with no native fullscreen and
+  // no request function (the denied-API frame the artifact was
+  // built for); individual tests install the stubs they need and
+  // put them back afterwards.
+  body: makeEl("body"),
+  fullscreenElement: null,
   addEventListener() {},
 };
 
@@ -758,4 +767,161 @@ test("applyFirstSwitch: pressed state and lock follow the game", () => {
   assert.equal(youBtn.disabled, true);
   assert.equal(compBtn.disabled, true);
   assert.equal(sw.classList.contains("disabled"), true);
+});
+
+// ---------- Fullscreen (Dec 10, 2026) ----------
+// The expandedFallback flag lives at view-module level (like the
+// promo callbacks WeakMap), so it persists across freshGame() calls
+// inside this file: every test below starts by switching it off
+// (setExpandedFallback(false) is idempotent) and the stub document
+// starts each test with no native fullscreen and no request
+// function — the denied-API frame the artifact was built for.
+// The stub document's body and documentElement are shared too, so
+// the request/exit stubs installed here are always removed again.
+function fullscreenCleanup(game, els) {
+  view.setExpandedFallback(false, game, els);
+  document.fullscreenElement = null;
+  delete document.documentElement.requestFullscreen;
+  delete document.exitFullscreen;
+}
+
+test("fullscreen toggles the expanded fallback when the API is missing", () => {
+  const { game, els } = freshGame();
+  fullscreenCleanup(game, els);
+  view.applyLang(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(els.fullscreenBtn.getAttribute("aria-label"), "Full screen");
+  assert.equal(document.body.classList.contains("is-fullscreen"), false);
+  assert.equal(document.body.classList.contains("is-expanded"), false);
+  // No requestFullscreen on the stub documentElement: the first
+  // tap expands in-page instead.
+  view.toggleFullscreen(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(els.fullscreenBtn.getAttribute("aria-label"), "Exit full screen");
+  assert.equal(els.fullscreenBtn.getAttribute("title"), "Exit full screen");
+  assert.equal(document.body.classList.contains("is-fullscreen"), true);
+  assert.equal(document.body.classList.contains("is-expanded"), true);
+  // A second tap collapses it back.
+  view.toggleFullscreen(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(els.fullscreenBtn.getAttribute("aria-label"), "Full screen");
+  assert.equal(document.body.classList.contains("is-fullscreen"), false);
+  assert.equal(document.body.classList.contains("is-expanded"), false);
+  fullscreenCleanup(game, els);
+});
+
+test("fullscreenchange sync: native fullscreen entry updates the button", () => {
+  const { game, els } = freshGame();
+  fullscreenCleanup(game, els);
+  view.applyLang(game, els);
+  // Native entry: the browser sets fullscreenElement and fires
+  // fullscreenchange, which main wires to updateFullscreenButton.
+  document.fullscreenElement = document.documentElement;
+  view.updateFullscreenButton(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(els.fullscreenBtn.getAttribute("aria-label"), "Exit full screen");
+  assert.equal(document.body.classList.contains("is-fullscreen"), true);
+  // Native, not the fallback: no is-expanded class.
+  assert.equal(document.body.classList.contains("is-expanded"), false);
+  // Native exit (Esc in the browser): the element clears and the
+  // same sync takes the button back down.
+  document.fullscreenElement = null;
+  view.updateFullscreenButton(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(els.fullscreenBtn.getAttribute("aria-label"), "Full screen");
+  assert.equal(document.body.classList.contains("is-fullscreen"), false);
+  fullscreenCleanup(game, els);
+});
+
+test("requestFullscreen rejection falls back to the expanded mode", async () => {
+  const { game, els } = freshGame();
+  fullscreenCleanup(game, els);
+  document.documentElement.requestFullscreen = () => Promise.reject(new Error("denied"));
+  view.toggleFullscreen(game, els);
+  // The rejection lands asynchronously; the fallback must be up
+  // once the promise's catch has run.
+  await sleep(10);
+  assert.equal(view.isExpandedFallback(), true);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(document.body.classList.contains("is-expanded"), true);
+  fullscreenCleanup(game, els);
+});
+
+test("requestFullscreen success enters native mode; toggle exits it", async () => {
+  const { game, els } = freshGame();
+  fullscreenCleanup(game, els);
+  document.documentElement.requestFullscreen = function () {
+    document.fullscreenElement = document.documentElement;
+    return Promise.resolve();
+  };
+  document.exitFullscreen = function () {
+    document.fullscreenElement = null;
+    return Promise.resolve();
+  };
+  view.toggleFullscreen(game, els);
+  await sleep(10);
+  // The request succeeded, so no fallback was taken — but the
+  // button only learns about native entry from fullscreenchange.
+  assert.equal(view.isExpandedFallback(), false);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-pressed"), "false");
+  view.updateFullscreenButton(game, els); // the fullscreenchange sync
+  assert.equal(els.fullscreenBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(document.body.classList.contains("is-fullscreen"), true);
+  assert.equal(document.body.classList.contains("is-expanded"), false);
+  // Toggling while native fullscreen is up exits it (and the
+  // exitFullscreen stub clears the element, as the browser would).
+  view.toggleFullscreen(game, els);
+  assert.equal(document.fullscreenElement, null);
+  view.updateFullscreenButton(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(document.body.classList.contains("is-fullscreen"), false);
+  fullscreenCleanup(game, els);
+});
+
+test("Escape exits the expanded fallback; other keys do not", () => {
+  const { game, els } = freshGame();
+  fullscreenCleanup(game, els);
+  view.toggleFullscreen(game, els); // fallback on (no API in the stub)
+  assert.equal(view.isExpandedFallback(), true);
+  view.onFullscreenKeydown(game, els, { key: "Enter" });
+  assert.equal(view.isExpandedFallback(), true);
+  view.onFullscreenKeydown(game, els, { key: "Escape" });
+  assert.equal(view.isExpandedFallback(), false);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(document.body.classList.contains("is-fullscreen"), false);
+  // The legacy "Esc" key value works too.
+  view.toggleFullscreen(game, els);
+  view.onFullscreenKeydown(game, els, { key: "Esc" });
+  assert.equal(view.isExpandedFallback(), false);
+  fullscreenCleanup(game, els);
+});
+
+test("fullscreen labels follow the language setting", () => {
+  const { game, els } = freshGame();
+  fullscreenCleanup(game, els);
+  view.applyLang(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-label"), "Full screen");
+  view.toggleFullscreen(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-label"), "Exit full screen");
+  game.setLanguage("zh");
+  view.applyLang(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-label"), "退出全屏");
+  assert.equal(els.fullscreenBtn.getAttribute("title"), "退出全屏");
+  view.toggleFullscreen(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-label"), "全屏");
+  game.setLanguage("en");
+  view.applyLang(game, els);
+  assert.equal(els.fullscreenBtn.getAttribute("aria-label"), "Full screen");
+  fullscreenCleanup(game, els);
+});
+
+test("updateFullscreenButton tolerates a missing button", () => {
+  const { game } = freshGame();
+  // collectElements always finds the button in the real page, but
+  // the update must not throw when a markup change drops it.
+  assert.doesNotThrow(() => view.updateFullscreenButton(game, {}));
+  assert.doesNotThrow(() => view.setExpandedFallback(true, game, {}));
+  assert.equal(view.isExpandedFallback(), true);
+  view.setExpandedFallback(false, game, {});
+  assert.equal(view.isExpandedFallback(), false);
 });

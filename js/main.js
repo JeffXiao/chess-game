@@ -21,7 +21,8 @@ import {
   collectElements, buildBoard, render, renderClocks,
   showPieceTooltip, hidePieceTooltip,
   applyLang, refreshStatusText, applyLevel, refreshUndoBtn,
-  openPromo, closePromo, handlePromoClick, displayToSquare
+  openPromo, closePromo, handlePromoClick, displayToSquare,
+  toggleFullscreen, updateFullscreenButton, onFullscreenKeydown
 } from "./view.js";
 import { pieceLabel } from "./i18n.js";
 
@@ -193,10 +194,25 @@ function init() {
     if (!ev.target.closest(".lang-wrap")) closeLangMenu();
   });
   // …and so does Escape (which also dismisses the win
-  // celebration card, if it is up).
+  // celebration card, if it is up, and the expanded fullscreen
+  // fallback, if that is up — the card first, exactly as the
+  // artifact does: only when the card is not up does Escape
+  // leave the fallback. Native fullscreen's Esc is left to
+  // the browser; fullscreenchange re-syncs the button then).
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") { closeLangMenu(); game.dismissWinCelebration(); }
+    if (ev.key === "Escape") {
+      closeLangMenu();
+      if (game.celebrationShown) game.dismissWinCelebration();
+      else onFullscreenKeydown(game, els, ev);
+    }
   });
+
+  // Fullscreen: the button toggles it (real Fullscreen API
+  // first, expanded in-page fallback where the API is denied),
+  // and the fullscreenchange event re-syncs the button when
+  // the player leaves with Esc or the browser UI instead.
+  els.fullscreenBtn.addEventListener("click", () => toggleFullscreen(game, els));
+  document.addEventListener("fullscreenchange", () => updateFullscreenButton(game, els));
 
   // Keep the Undo button's enabled state in sync after each render,
   // and keep the promotion chooser in sync with the game's pending

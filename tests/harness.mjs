@@ -596,6 +596,110 @@ await check("win celebration overlay exists, hidden by default (Dec 10, 2026)", 
   await page.click(sq(52)); // deselect
 });
 
+await check("fullscreen button in the top bar, Cross Math styling (Dec 10, 2026)", async () => {
+  // The Cross Math fullscreen button, last in the top bar after
+  // the language button: blue expand/collapse glyphs, swapped
+  // by aria-pressed, bilingual label on aria-label/title.
+  await resetGame(page);
+  assert.equal(await page.locator("#fullscreenBtn").count(), 1);
+  const order = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll(".top-actions > *")].map((el) => el.id || el.className);
+    return ids;
+  });
+  // sound, language wrapper, fullscreen — in that order.
+  assert.deepEqual(order, ["soundBtn", "lang-wrap", "fullscreenBtn"]);
+  assert.equal(await page.locator("#fullscreenBtn svg.icon-fullscreen").count(), 1);
+  assert.equal(await page.locator("#fullscreenBtn svg.icon-fullscreen-exit").count(), 1);
+  assert.equal(await page.locator("#fullscreenBtn svg use").count(), 0);
+  const color = await page.evaluate(() => getComputedStyle(document.getElementById("fullscreenBtn")).color);
+  assert.equal(color, "rgb(51, 85, 196)"); // --sort-ink #3355c4
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("aria-pressed"), "false");
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("aria-label"), "Full screen");
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("title"), "Full screen");
+  const vis = async (sel) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).display, sel);
+  assert.equal(await vis("#fullscreenBtn .icon-fullscreen"), "block");
+  assert.equal(await vis("#fullscreenBtn .icon-fullscreen-exit"), "none");
+  // The button never highlights or dims — only the glyph swaps.
+  assert.equal(await page.locator("#fullscreenBtn").isVisible(), true);
+});
+
+await check("fullscreen labels follow the language setting", async () => {
+  await page.click("#langBtn");
+  await page.click('#langMenu button[data-lang="zh"]');
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("aria-label"), "全屏");
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("title"), "全屏");
+  await page.click("#langBtn");
+  await page.click('#langMenu button[data-lang="en"]');
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("aria-label"), "Full screen");
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("title"), "Full screen");
+});
+
+await check("fullscreen button widens the column to 760px and a second click restores it", async () => {
+  await resetGame(page);
+  const wrapWidth = () => page.evaluate(() => document.querySelector(".wrap").getBoundingClientRect().width);
+  const boardWidth = () => page.evaluate(() => document.querySelector(".board").getBoundingClientRect().width);
+  const normalWrap = await wrapWidth();
+  const normalBoard = await boardWidth();
+  assert.ok(normalWrap <= 621, `normal wrap width ${normalWrap}`);
+  await page.click("#fullscreenBtn");
+  // Native fullscreen in Chromium, or the expanded fallback where
+  // the API is denied: either way the body carries is-fullscreen
+  // and the column widens to 760px.
+  await page.waitForFunction(() => document.body.classList.contains("is-fullscreen"), undefined, { timeout: 5000 });
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("aria-label"), "Exit full screen");
+  const wideWrap = await wrapWidth();
+  const wideBoard = await boardWidth();
+  assert.ok(Math.abs(wideWrap - 760) < 2, `fullscreen wrap width ${wideWrap}`);
+  assert.ok(wideBoard > normalBoard + 50, `board grew ${normalBoard} -> ${wideBoard}`);
+  const vis = async (sel) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).display, sel);
+  assert.equal(await vis("#fullscreenBtn .icon-fullscreen"), "none");
+  assert.equal(await vis("#fullscreenBtn .icon-fullscreen-exit"), "block");
+  // A second click restores the normal size.
+  await page.click("#fullscreenBtn");
+  await page.waitForFunction(() => !document.body.classList.contains("is-fullscreen"), undefined, { timeout: 5000 });
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("aria-pressed"), "false");
+  assert.equal(await page.locator("#fullscreenBtn").getAttribute("aria-label"), "Full screen");
+  assert.ok(Math.abs((await wrapWidth()) - normalWrap) < 2, "wrap back to normal width");
+  assert.ok(Math.abs((await boardWidth()) - normalBoard) < 2, "board back to normal width");
+});
+
+// No main-page Escape check for native fullscreen: in headless
+// Chromium a synthetic Escape does not exit native fullscreen
+// (verified Dec 10, 2026 — fullscreenElement stays set after two
+// Esc presses, while the button exits at once). Native Esc exit
+// is the browser's own behaviour in a real browser; the Escape
+// the game itself owns — collapsing the expanded fallback — is
+// covered live by the fallback check below, and the keydown
+// branch by the state tests.
+await check("fullscreen falls back to the expanded in-page mode when the API is unavailable", async () => {
+  // A frame without fullscreen permission (the sandboxed app frame
+  // reports fullscreenEnabled === false): remove the request
+  // function before the page loads, so the button must take the
+  // expanded fallback — the game fills the frame in-page.
+  const fb = await context.newPage();
+  await fb.addInitScript(() => {
+    if (window.Element && Element.prototype) Element.prototype.requestFullscreen = undefined;
+  });
+  await fb.goto(URL, { waitUntil: "networkidle" });
+  await fb.click("#fullscreenBtn");
+  await fb.waitForFunction(() => document.body.classList.contains("is-expanded"), undefined, { timeout: 5000 });
+  assert.equal(await fb.locator("#fullscreenBtn").getAttribute("aria-pressed"), "true");
+  assert.equal(await fb.locator("#fullscreenBtn").getAttribute("aria-label"), "Exit full screen");
+  const pos = await fb.evaluate(() => getComputedStyle(document.querySelector(".wrap")).position);
+  assert.equal(pos, "fixed");
+  const wideWrap = await fb.evaluate(() => document.querySelector(".wrap").getBoundingClientRect().width);
+  assert.ok(Math.abs(wideWrap - 760) < 2, `fallback wrap width ${wideWrap}`);
+  // Escape collapses the fallback (the win card is not up, so
+  // the key reaches the fallback branch).
+  await fb.keyboard.press("Escape");
+  await fb.waitForFunction(() => !document.body.classList.contains("is-expanded"), undefined, { timeout: 5000 });
+  assert.equal(await fb.locator("#fullscreenBtn").getAttribute("aria-pressed"), "false");
+  assert.equal(await fb.locator("#fullscreenBtn").getAttribute("aria-label"), "Full screen");
+  assert.equal(await fb.evaluate(() => getComputedStyle(document.querySelector(".wrap")).position), "static");
+  await fb.close();
+});
+
 await check("f3 + g4 line stays consistent (mate path is state-tested)", async () => {
   // A scripted mate cannot be driven live: after 1. f3 the computer
   // chooses its own reply, and only e5 (not Nc6, which it played
@@ -631,6 +735,9 @@ const mob = await context.newPage();
 await mob.setViewportSize({ width: 390, height: 844 });
 await check("mobile 390px: no horizontal overflow", async () => {
   await mob.goto(URL, { waitUntil: "networkidle" });
+  // The fullscreen button joins the top bar on a phone too, and
+  // the bar wraps — the button must be there and fit.
+  assert.equal(await mob.locator("#fullscreenBtn").count(), 1);
   const overflow = await mob.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

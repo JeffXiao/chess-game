@@ -31,7 +31,12 @@ large type, the level beaten and the game's moves / time / hints)
 with confetti falling behind it and a two-second fanfare on top
 of the ring; a computer win or a draw keeps the quiet banner only.
 The sound and language buttons reuse the Cross Math
-game's blue speaker and globe. The board is flat 2D only — the
+game's blue speaker and globe. A fullscreen button beside
+them (the Cross Math game's blue expand/collapse glyphs)
+widens the column from 620px to 760px, so the board grows —
+the real Fullscreen API first, an expanded in-page mode where
+the API is denied; the button, Esc, or leaving fullscreen
+restores the normal size. The board is flat 2D only — the
 3D / 2D view toggle was removed on Dec 4, 2026.
 
 Live site: https://jeffxiao.github.io/chess-game/
@@ -69,7 +74,7 @@ Playwright's cached Chromium
 (`~/.cache/ms-playwright/chromium-1200/chrome-linux64/chrome`);
 override it with `PLAYWRIGHT_CHROMIUM_PATH` if yours lives
 elsewhere. Results at the last full run (Dec 10, 2026):
-**96 unit tests passing**, **30/30 harness checks passing**.
+**103 unit tests passing**, **34/34 harness checks passing**.
 
 ## Layout
 
@@ -87,8 +92,8 @@ by kind; ES modules split by concern; one frozen config; one state owner):
 | `js/audio.js` | `AudioPlayer`: the quick bell-like ring after a move (four sine partials around C6), built with WebAudio — no audio files — plus the two-second win fanfare (rising C–E–G to a held high C over a full chord) on a player checkmate. |
 | `js/state.js` | `ChessGame`, the one state owner: every action (new game, move, undo, hint, reset, language, flip, sound) goes through it, with one `isInputBlocked()` guard and `subscribe()` as the single render entry point. |
 | `js/drag.js` | `DragController`: an explicit state machine (`idle → pending → dragging → dropped/cancelled`). A finished drag consumes the click that follows it synchronously — never a flag cleared by a timer. |
-| `js/view.js` | Rendering only: surgical updates, DOM built with `createElement`/`textContent`, never `innerHTML` with dynamic content. Also owns `pieceImg` (the piece-image builder) and the player/captured labels. |
-| `js/main.js` | Wiring: one delegated listener per container, then the game starts. |
+| `js/view.js` | Rendering only: surgical updates, DOM built with `createElement`/`textContent`, never `innerHTML` with dynamic content. Also owns `pieceImg` (the piece-image builder), the player/captured labels, and the fullscreen button state (the expanded-fallback flag, toggle/sync and Escape). |
+| `js/main.js` | Wiring: one delegated listener per container, then the game starts — plus the fullscreen button click, the `fullscreenchange` sync and the Escape branch (win card first, then the expanded fallback). |
 | `tests/` | Unit tests + Playwright harness (see below). Test-only; never shipped. |
 
 The Muse artifact of the same game stays a single file (the artifact
@@ -123,8 +128,15 @@ language switch, Flip, the who-plays-first switch (Computer first
 flips the board and the computer opens, the switch locks once the
 game starts, Reset re-enables it, Hint and Undo as Black), the win
 celebration overlay (present and hidden by default, with its
-buttons labelled, and still hidden after a non-mating line), a check
-that no 3D view button exists, a check that no mode selector, share
+buttons labelled, and still hidden after a non-mating line), the
+fullscreen button (in the top bar after the language button,
+Cross Math styling, labels following the language, widening the
+column to 760px on a click and restoring it on a second click,
+and the expanded in-page fallback when the API is unavailable
+— including Escape collapsing the fallback; native Esc exit is
+the browser's own behaviour, and a synthetic Escape does not
+exit native fullscreen in headless Chromium, so the harness
+does not assert it there), a check that no 3D view button exists, a check that no mode selector, share
 button or new-game button exists, the checkerboard piece images (all
 32, with the kings' 8px trim and the 7px lift measured), the Cross
 Math sound/language buttons (both speaker icons by `aria-pressed`,
@@ -132,8 +144,8 @@ the EN code, the blue glyph), the captured trays' "None yet"
 placeholder inside the tray, and a narrow-phone overflow check —
 with zero console errors and zero failed requests.
 
-Results at the last full run (Dec 10, 2026): **96 unit tests passing**
-(60 engine + 28 state + 8 audio), **30/30 harness checks passing**.
+Results at the last full run (Dec 10, 2026): **103 unit tests passing**
+(60 engine + 35 state + 8 audio), **34/34 harness checks passing**.
 
 The audio tests (`tests/audio.test.mjs`) stub WebAudio and count the
 oscillators each move sound builds, so the ring's four partials are
@@ -374,6 +386,33 @@ covered), then fix the code until the suite is green again.
   the 24-oscillator build with its start times) cover it, plus
   one harness check for the overlay's presence and hidden-by-
   default state (see "Tests").
+- **Fullscreen button (Dec 10, 2026).** Jeff asked for the game to
+  maximise like Cross Math; Cross Math's only maximising mode is
+  its fullscreen button, so he chose "Add a fullscreen button like
+  Cross Math". The button sits last in the top bar, after the
+  language button, reusing Cross Math's blue expand/collapse
+  glyphs (the same paths, swapped by `aria-pressed`) and its
+  wiring: the real Fullscreen API first — requested on
+  `document.documentElement`, no vendor prefixes, no
+  `fullscreenEnabled` gating (the button is always shown, because
+  a sandboxed app frame reports `fullscreenEnabled === false`) —
+  and an expanded in-page fallback where the API is missing or the
+  request is denied. In fullscreen the column widens from 620px
+  to 760px and centres, so the board grows; the button, Esc, or
+  leaving native fullscreen restores the normal size. The label
+  (Full screen / Exit full screen, 全屏 / 退出全屏) is set
+  imperatively on `aria-label`/`title` by `updateFullscreenButton`,
+  which `applyLang` also calls, so it follows the language. One
+  sync point: native entry/exit (`fullscreenchange`), the fallback
+  and language switches all go through `updateFullscreenButton`,
+  so the glyph, the body classes and the words can never disagree;
+  the `expandedFallback` flag lives at view-module level, not in
+  game state, and no game action ever touches it. Escape dismisses
+  the win card first and only then the fallback, exactly as the
+  artifact does. Seven new state tests (fallback toggle,
+  `fullscreenchange` sync, rejection fallback, native enter/exit,
+  Escape, language labels, missing-button guard) and four new
+  harness checks cover it (see "Tests").
 - **Sound + language buttons reuse the Cross Math styling
   (Dec 9, 2026).** Both buttons are the Cross Math game's exact
   blue (`--sort-ink`, #3355c4 / #93aef5), 20px icons, 8px/10px
@@ -435,7 +474,10 @@ Walked against the skill's checklist; findings:
   ten fixed notes from `CONFIG.FANFARE_MELODY` / `FANFARE_CHORD`
   (20 oscillators, ~2 s) and the confetti is a fixed 90 pieces;
   the switch offers only two fixed choices ("You first" /
-  "Computer first"), never free text.
+  "Computer first"), never free text. The fullscreen button
+  toggles two body classes and one flag — no loop, no
+  user-controlled size, and `requestFullscreen` / `exitFullscreen`
+  are browser calls with no arguments.
 - **No injection paths:** no `innerHTML`, `eval`/`Function`,
   `document.write` or dynamic URLs anywhere in the shipped code
   (verified by grep). All dynamic DOM is built with
@@ -460,15 +502,16 @@ Walked against the skill's checklist; findings:
   `tests/node_modules/`, `.DS_Store` and `*.log`. Nothing else local
   is generated by the game (no `dist/`, no build output).
 - **External review:** none requested for this change; the change
-  ports one artifact feature (the win celebration — card, confetti
-  and fanfare) and adds no new network, storage or permission.
-  Offered as an option if Jeff wants one.
+  ports one artifact feature (the fullscreen button — top-bar
+  button, 620px→760px widening, expanded fallback) and adds no
+  new network, storage or permission. Offered as an option if
+  Jeff wants one.
 
 ## Browser support
 
 Baseline, widely available web platform only: ES modules, `class`,
-`Set`/`Map`, `localStorage`, WebAudio, CSS grid, custom properties
-and `prefers-reduced-motion`. No Baseline-new feature is used, so no
+`Set`/`Map`, `localStorage`, WebAudio, the Fullscreen API, CSS grid,
+custom properties and `prefers-reduced-motion`. No Baseline-new feature is used, so no
 fallback or polyfill is needed; the game also works from `file://`
 only if served over HTTP(S) — ES modules are blocked from `file://`
 by the browser, so serve the folder (see above) rather than

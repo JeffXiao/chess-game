@@ -70,6 +70,7 @@ export function collectElements() {
     gameTimer: $("gameTimer"), hintsCount: $("hintsCount"),
     pieceTooltip: $("pieceTooltip"),
     soundBtn: $("soundBtn"), resetBtn: $("resetBtn"),
+    fullscreenBtn: $("fullscreenBtn"),
     hintBtn: $("hintBtn"), flipBtn: $("flipBtn"),
     resetYesBtn: $("resetYesBtn"), resetNoBtn: $("resetNoBtn"),
     firstSwitch: $("firstSwitch"),
@@ -397,6 +398,86 @@ export function applyFirstSwitch(game, els) {
   els.firstSwitch.classList.toggle("disabled", game.started);
 }
 
+// ---------- Fullscreen (Dec 10, 2026) ----------
+// The Cross Math game's fullscreen button, wired the same way:
+// the button is always shown (an earlier version hid it when
+// document.fullscreenEnabled was false — but that is exactly
+// what a sandboxed app frame reports, so the icon vanished
+// where the game is actually played). Tapping tries the real
+// Fullscreen API first; the state is read back from
+// document.fullscreenElement (on fullscreenchange), so leaving
+// with Esc or the browser UI restores the expand glyph too.
+// Where the API is missing or the request is denied — a frame
+// without fullscreen permission — the tap falls back to an
+// expanded in-page mode: the game fills the whole frame, and
+// the same button (or Esc) collapses it back. The flag lives
+// at module level (like the promo callbacks WeakMap below):
+// it is view chrome, not game state, so the state owner never
+// hears about it — and no game action (move, undo, reset,
+// language) ever touches it.
+let expandedFallback = false;
+
+export function isFullscreen() { return !!document.fullscreenElement; }
+export function fullscreenActive() { return isFullscreen() || expandedFallback; }
+export function isExpandedFallback() { return expandedFallback; }
+
+// One sync point for the button, the body classes and the
+// bilingual label: native entry/exit (fullscreenchange), the
+// fallback, and a language switch all come through here, so
+// the glyph, the classes and the words can never disagree.
+export function updateFullscreenButton(game, els) {
+  if (!els.fullscreenBtn) return;
+  const active = fullscreenActive();
+  els.fullscreenBtn.setAttribute("aria-pressed", active ? "true" : "false");
+  document.body.classList.toggle("is-fullscreen", active);
+  document.body.classList.toggle("is-expanded", expandedFallback);
+  const label = active ? game.t("fullscreenExitLabel") : game.t("fullscreenLabel");
+  els.fullscreenBtn.setAttribute("aria-label", label);
+  els.fullscreenBtn.setAttribute("title", label);
+}
+
+export function setExpandedFallback(on, game, els) {
+  expandedFallback = on;
+  updateFullscreenButton(game, els);
+}
+
+export function toggleFullscreen(game, els) {
+  if (isFullscreen()) {
+    if (!document.exitFullscreen) return;
+    try {
+      const exiting = document.exitFullscreen();
+      if (exiting && exiting.catch) exiting.catch(() => { /* denied: stay as we are */ });
+    } catch (e) { /* denied: stay as we are */ }
+    return;
+  }
+  if (expandedFallback) { setExpandedFallback(false, game, els); return; }
+  // The request goes on document.documentElement (so the
+  // :fullscreen rule matches <html>), with no vendor prefixes
+  // and no fullscreenEnabled check — the button is deliberately
+  // always shown. A missing request function, a thrown error,
+  // or a rejected promise all mean the same thing: the frame
+  // won't grant fullscreen, so expand in-page instead.
+  const request = document.documentElement && document.documentElement.requestFullscreen;
+  if (!request) { setExpandedFallback(true, game, els); return; }
+  try {
+    const entering = request.call(document.documentElement);
+    if (entering && entering.catch) {
+      entering.catch(() => { setExpandedFallback(true, game, els); });
+    }
+  } catch (e) { setExpandedFallback(true, game, els); }
+}
+
+// Esc leaves the expanded fallback, mirroring native fullscreen
+// (whose Esc is left to the browser — fullscreenchange then
+// re-syncs the button). The caller (main) checks the win card
+// first, exactly as the artifact does: only when the card is
+// not up does Escape leave the fallback.
+export function onFullscreenKeydown(game, els, ev) {
+  if (expandedFallback && (ev.key === "Escape" || ev.key === "Esc")) {
+    setExpandedFallback(false, game, els);
+  }
+}
+
 export function applyLang(game, els) {
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
@@ -410,6 +491,9 @@ export function applyLang(game, els) {
   document.documentElement.lang = game.lang === "en" ? "en" : "zh";
   // The globe button's code follows the language: EN / 中文.
   if (els.langCode) els.langCode.textContent = game.lang === "zh" ? "中文" : "EN";
+  // The fullscreen button's label follows the language too
+  // (Full screen / Exit full screen, 全屏 / 退出全屏).
+  updateFullscreenButton(game, els);
   applyPlayerLabels(game, els);
 }
 
