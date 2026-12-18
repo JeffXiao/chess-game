@@ -7,6 +7,24 @@
     <link rel="icon" href="data:," />
     <title>Chess</title>
     <link rel="stylesheet" href="css/game.css" />
+    <!-- Preload the twelve piece images (renders of the original
+         Cburnett vector pieces — the Wikipedia/lichess set — chosen
+         Dec 17, 2026) so the board
+         never paints with a piece missing. The files are the
+         game's own same-origin assets, named by the fixed
+         PIECE_FILES table in js/i18n.js. -->
+    <link rel="preload" as="image" href="assets/white-king-transparent.png" />
+    <link rel="preload" as="image" href="assets/white-queen-transparent.png" />
+    <link rel="preload" as="image" href="assets/white-rook-transparent.png" />
+    <link rel="preload" as="image" href="assets/white-bishop-transparent.png" />
+    <link rel="preload" as="image" href="assets/white-knight-transparent.png" />
+    <link rel="preload" as="image" href="assets/white-pawn-transparent.png" />
+    <link rel="preload" as="image" href="assets/black-king-transparent.png" />
+    <link rel="preload" as="image" href="assets/black-queen-transparent.png" />
+    <link rel="preload" as="image" href="assets/black-rook-transparent.png" />
+    <link rel="preload" as="image" href="assets/black-bishop-transparent.png" />
+    <link rel="preload" as="image" href="assets/black-knight-transparent.png" />
+    <link rel="preload" as="image" href="assets/black-pawn-transparent.png" />
   </head>
   <body>
     <div class="wrap">

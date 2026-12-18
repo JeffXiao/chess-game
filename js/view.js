@@ -19,16 +19,18 @@ import { CONFIG } from "./config.js";
 import { VALUES, squareName, inCheck, findKing } from "./engine.js";
 import { I18N, PIECE_FILES, pieceLabel } from "./i18n.js";
 
-// Build a piece image: the checkerboard black-and-white PNG for
-// `color` ("w"/"b") and `letter` ("K"/"Q"/"R"/"B"/"N"/"P").
+// Build a piece image: the flat black-and-white PNG (a render of
+// the original Cburnett vector piece — the Wikipedia/lichess set,
+// chosen Dec 17, 2026) for `color` ("w"/"b") and
+// `letter` ("K"/"Q"/"R"/"B"/"N"/"P").
 // `cls` adds one more class (the board squares pass "piece").
 // The src is built only from the engine's own constants and the
 // fixed PIECE_FILES table — never from user input — so it can
 // never point anywhere but at the game's own assets. The pc-*
-// class sets the piece's height share (--ph, and --trim for
-// kings), so board, captured trays, drag ghost and promotion
-// chooser all share one set of proportions. The knight images are
-// used as they are: in this set both knights face right.
+// class sets the piece's height share (--ph), so board,
+// captured trays, drag ghost and promotion chooser all share
+// one set of proportions. The knight images are used as they
+// are: in this set both knights face left.
 export function pieceImg(color, letter, cls) {
   const img = document.createElement("img");
   img.className = "piece-img pc-" + letter.toLowerCase() + (cls ? " " + cls : "");

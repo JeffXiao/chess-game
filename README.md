@@ -20,9 +20,13 @@ placeholder until its first capture, Undo, Hint, Flip board, Reset
 with an in-page confirmation, a globe menu for English / 中文
 (remembered across visits), drag-and-drop and click-to-move,
 piece-name popups on hover, and sound with mute. The pieces are
-black-and-white Staunton photographs cut from a checkerboard
-(`assets/*.png`); the kings stand 8px shorter than full height and
-every piece is lifted 7px off its square's baseline. Every move
+the flat black-and-white Cburnett set Jeff chose (Dec 17, 2026)
+— renders of the original vector pieces (the Wikipedia/lichess
+set) as transparent PNGs (`assets/*.png`), sized to the set's
+own proportions — the king
+fills 80% of its square, the queen a touch taller, rook and
+pawn the shortest — all standing on one baseline 7% up from
+the square's bottom edge, both knights facing left. Every move
 ends with a quick bell-like ring — four sine partials around C6 —
 with a stronger ring for captures and a chime on top for check and
 checkmate. When you checkmate the computer, a gold-framed
@@ -73,8 +77,8 @@ pointed at it — see "Tests" below. The browser binary is
 Playwright's cached Chromium
 (`~/.cache/ms-playwright/chromium-1200/chrome-linux64/chrome`);
 override it with `PLAYWRIGHT_CHROMIUM_PATH` if yours lives
-elsewhere. Results at the last full run (Dec 10, 2026):
-**103 unit tests passing**, **34/34 harness checks passing**.
+elsewhere. Results at the last full run (Dec 17, 2026):
+**105 unit tests passing**, **34/34 harness checks passing**.
 
 ## Layout
 
@@ -85,7 +89,7 @@ by kind; ES modules split by concern; one frozen config; one state owner):
 | --- | --- |
 | `index.html` | Structure only. Links `css/game.css`, loads `js/main.js` as a module. |
 | `css/game.css` | All styling, including the light/dark palettes. |
-| `assets/*.png` | The twelve checkerboard piece images (`white-*` / `black-*-transparent.png`), cut from a checkerboard photograph; both knights face right, never mirrored. Referenced by `view.pieceImg` and by the title / label images in `index.html`. |
+| `assets/*.png` | The twelve piece images (`white-*` / `black-*-transparent.png`), renders of the original Cburnett vector pieces (the Wikipedia/lichess set, chosen Dec 17, 2026); both knights face left, never mirrored. Pieces by Colin M.L. Burnett (Cburnett), used under the BSD license, source Wikimedia Commons. Referenced by `view.pieceImg`, the title / label images in `index.html`, and twelve preload links in its head. |
 | `js/config.js` | The one frozen `CONFIG`: every magic number, named (search caps, levels, timing, drag threshold, ring sound parameters, storage key). |
 | `js/engine.js` | The pure chess engine — move generation, rules, evaluation, negamax + alpha-beta + quiescence search, difficulty levels, hint search, SAN. No DOM, no randomness except the injected `randomFn` of `chooseComputerMove`. |
 | `js/i18n.js` | English / Chinese strings, piece names and piece file names. |
@@ -137,15 +141,16 @@ and the expanded in-page fallback when the API is unavailable
 the browser's own behaviour, and a synthetic Escape does not
 exit native fullscreen in headless Chromium, so the harness
 does not assert it there), a check that no 3D view button exists, a check that no mode selector, share
-button or new-game button exists, the checkerboard piece images (all
-32, with the kings' 8px trim and the 7px lift measured), the Cross
+button or new-game button exists, the Cburnett piece images (all
+32, none broken, with the set's proportions and the shared 7%
+baseline checked against each piece's own square), the Cross
 Math sound/language buttons (both speaker icons by `aria-pressed`,
 the EN code, the blue glyph), the captured trays' "None yet"
 placeholder inside the tray, and a narrow-phone overflow check —
 with zero console errors and zero failed requests.
 
-Results at the last full run (Dec 10, 2026): **103 unit tests passing**
-(60 engine + 35 state + 8 audio), **34/34 harness checks passing**.
+Results at the last full run (Dec 17, 2026): **105 unit tests passing**
+(60 engine + 37 state + 8 audio), **34/34 harness checks passing**.
 
 The audio tests (`tests/audio.test.mjs`) stub WebAudio and count the
 oscillators each move sound builds, so the ring's four partials are
@@ -311,7 +316,8 @@ covered), then fix the code until the suite is green again.
   0.75, rook 0.72, pawn 0.60 of the king's height); the kings
   carry an 8px trim (`--trim`) and every piece is lifted 7px
   (`translateY(-7px)`) off the shared baseline. Both knights
-  face right — the images are never mirrored.
+  face right — the images are never mirrored. (Superseded
+  Dec 17, 2026 by the Cburnett set below, at Jeff's request.)
 - **Wooden thock move sound (Dec 9, 2026).** The old 440 Hz blips
   are replaced by the artifact's thock: three WebAudio layers
   starting together — a band-passed noise click (1700 Hz, Q 0.9),
@@ -413,6 +419,33 @@ covered), then fix the code until the suite is green again.
   `fullscreenchange` sync, rejection fallback, native enter/exit,
   Escape, language labels, missing-button guard) and four new
   harness checks cover it (see "Tests").
+- **Cburnett PNG pieces (Dec 17, 2026).** Jeff sent a screenshot
+  of a board whose flat black-and-white pieces he liked ("very
+  nice even though they are not 3-D"), but the cutouts from it
+  had fuzzy edges he rejected — the board in his screenshot was
+  showing the standard Cburnett set (the Wikipedia/lichess
+  pieces), so he chose the original vector set instead. The
+  twelve `assets/*-transparent.png` files are renders of the
+  original Cburnett SVGs, replaced under the same names —
+  `view.pieceImg`, the title / label icons and the
+  win-celebration king needed no code change, and `index.html`
+  preloads all twelve. Pieces by Colin M.L. Burnett (Cburnett),
+  used under the BSD license, source Wikimedia Commons. Sizing
+  follows the set's proportions, scaled by one common factor
+  through the same `--ph` shares: king 80% of a square, queen
+  1.01, bishop 0.99, knight 0.96, rook and pawn 0.90 of the king
+  (measured on the board Jeff sent: king 53px, queen 54, bishop
+  53, knight 51, rook 48, pawn 48). Every piece stands on one
+  baseline 7% up from the square's bottom edge — the preview
+  Jeff approved — and the old set's 8px king trim and 7px lift
+  are gone, not just unused. Captured trays (30px), promotion
+  chooser (54px), drag ghost (the board formula) and win king
+  (96px) keep their king heights and read the same shares. Both
+  knights face left in this set — still never mirrored. Two
+  state tests (the twelve `pieceImg` images and the
+  stylesheet's shares/formulas, with the trim and lift asserted
+  absent) and the harness's piece check (all 32 loaded,
+  proportions and baseline measured per square) cover it.
 - **Sound + language buttons reuse the Cross Math styling
   (Dec 9, 2026).** Both buttons are the Cross Math game's exact
   blue (`--sort-ink`, #3355c4 / #93aef5), 20px icons, 8px/10px
@@ -456,7 +489,7 @@ covered), then fix the code until the suite is green again.
   only; the one stored preference is the language code, validated
   against the language tables.
 
-## Security review (Dec 10, 2026)
+## Security review (Dec 17, 2026)
 
 Walked against the skill's checklist; findings:
 
@@ -502,10 +535,12 @@ Walked against the skill's checklist; findings:
   `tests/node_modules/`, `.DS_Store` and `*.log`. Nothing else local
   is generated by the game (no `dist/`, no build output).
 - **External review:** none requested for this change; the change
-  ports one artifact feature (the fullscreen button — top-bar
-  button, 620px→760px widening, expanded fallback) and adds no
-  new network, storage or permission. Offered as an option if
-  Jeff wants one.
+  ports one artifact change (the piece-image swap — the twelve
+  PNGs replaced under the same names with renders of the
+  original Cburnett vector pieces, sizing unchanged, twelve
+  preload links) and adds no new network, storage or permission:
+  the preloads point only at the game's own same-origin assets.
+  Offered as an option if Jeff wants one.
 
 ## Browser support
 

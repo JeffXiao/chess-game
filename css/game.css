@@ -94,9 +94,10 @@
         margin: 0;
       }
       /* The small piece icons used beside the title and the
-         player / captured-tray labels. The black-and-white
-         Staunton artwork is tall and narrow, so these size by
-         height and let the width follow the artwork. */
+         player / captured-tray labels. The flat black-and-white
+         artwork (renders of the original Cburnett vector pieces —
+         the Wikipedia/lichess set, chosen Dec 17, 2026) sizes
+         by height and lets the width follow the artwork. */
       .title-piece { width: auto; height: 34px; vertical-align: -5px; filter: drop-shadow(0 2px 2px rgba(59, 36, 14, 0.35)); }
       .label-piece { width: auto; height: 22px; vertical-align: -5px; filter: drop-shadow(0 1.5px 1.5px rgba(59, 36, 14, 0.35)); }
       .top-actions { display: flex; gap: 6px; }
@@ -413,48 +414,48 @@
         z-index: 2;
       }
       /* A board piece sits above the highlight layers and stands
-         on the square's baseline (3% up from the bottom edge),
-         shifted a further 7px up.
-         The king fills 94% of the square's height, minus an 8px
-         trim (see --trim below); every other piece takes its
-         --ph share of that 94%, so the pieces are scaled by one
-         common factor and keep the set's true Staunton
-         proportions — king tallest, pawn shortest — instead of
-         all being stretched to the same height. The trim only
-         lowers the kings' tops: their bases stay on the shared
-         baseline with every other piece. Width follows the
-         artwork, never stretched. Two layered drop-shadows cast
-         down and to the right — a tight contact shadow plus a
-         softer, wider one — so the piece stands on the wood
-         like a real one instead of lying flat on it. */
-      .sq .piece { position: relative; z-index: 3; pointer-events: none; width: auto; height: calc(94% * var(--ph, 1) - var(--trim, 0px)); margin-bottom: 3%; transform: translateY(-7px); display: block; filter: drop-shadow(1.5px 3px 2px rgba(59, 36, 14, 0.42)) drop-shadow(0 7px 7px rgba(59, 36, 14, 0.24)); }
-      /* Each piece type's height as a share of the king's, taken
-         from the source artwork itself (king 100 units tall,
-         queen 82, bishop 78, knight 75, rook 72, pawn 60).
-         pieceImg stamps the matching pc-* class on every piece
-         it draws — board, captured trays, drag ghost and
-         promotion chooser all read the same --ph — so the
-         proportions are identical everywhere a piece appears.
-         White and black of a type share one share, keeping the
-         two sides a matched pair. The one extra per-piece tweak:
-         the kings carry --trim: 8px, subtracted from their board
-         (and drag-ghost) height, so both the black and white
-         king stand 8px shorter than the artwork's full height.
-         The knight images are used as they are: in this set
-         both knights face right. */
-      .pc-k { --ph: 1; --trim: 8px; }
-      .pc-q { --ph: 0.82; }
-      .pc-b { --ph: 0.78; }
-      .pc-n { --ph: 0.75; }
-      .pc-r { --ph: 0.72; }
-      .pc-p { --ph: 0.60; }
+         on the square's baseline, 7% of the square up from the
+         bottom edge — the baseline of the preview Jeff approved
+         for this set (Dec 17, 2026).
+         The king fills 80% of the square's height; every other
+         piece takes its --ph share of that 80%, so the pieces
+         are scaled by one common factor and keep the Cburnett
+         set's own proportions (the queen a touch taller
+         than the king, rook and pawn the shortest) instead of
+         all being stretched to the same height. There is no
+         per-piece trim or lift any more: every base sits on the
+         one shared baseline. Width follows the artwork, never
+         stretched. Two layered drop-shadows cast down and to
+         the right — a tight contact shadow plus a softer, wider
+         one — so the piece stands on the wood like a real one
+         instead of lying flat on it. */
+      .sq .piece { position: relative; z-index: 3; pointer-events: none; width: auto; height: calc(80% * var(--ph, 1)); margin-bottom: 7%; display: block; filter: drop-shadow(1.5px 3px 2px rgba(59, 36, 14, 0.42)) drop-shadow(0 7px 7px rgba(59, 36, 14, 0.24)); }
+      /* Each piece type's height as a share of the king's,
+         matching the Cburnett set's proportions (measured on the
+         board Jeff sent Dec 17, 2026 — that screenshot showed
+         this same set: king 53px tall, queen 54, bishop 53,
+         knight 51, rook 48, pawn 48). pieceImg stamps the
+         matching pc-* class on every piece it draws — board,
+         captured trays, drag
+         ghost and promotion chooser all read the same --ph — so
+         the proportions are identical everywhere a piece
+         appears. White and black of a type share one share,
+         keeping the two sides a matched pair. The knight images
+         are used as they are: in this set both knights face
+         left. */
+      .pc-k { --ph: 1; }
+      .pc-q { --ph: 1.01; }
+      .pc-b { --ph: 0.99; }
+      .pc-n { --ph: 0.96; }
+      .pc-r { --ph: 0.90; }
+      .pc-p { --ph: 0.90; }
       /* Dragging: the square under the pointer lights up with an
          inset ring (box-shadow, so it never clashes with the
          ::before highlight layers), the picked-up piece's home
          square shows it faded, and a floating copy of the piece
          follows the pointer. The ghost uses the board's height
-         formula, kings' 8px trim included, so a picked-up king
-         doesn't grow back to full height. */
+         formula and baseline, so a picked-up piece keeps the
+         exact size and stance it had on its square. */
       .sq.drop-hover { box-shadow: inset 0 0 0 4px var(--sq-hint), inset 0 0 0 9px rgba(106, 165, 216, 0.35); }
       .sq.drag-source .piece { opacity: 0.25; }
       .board.dragging { cursor: grabbing; }
@@ -470,7 +471,7 @@
         transform: translate(-50%, -50%) scale(1.12);
         filter: drop-shadow(3px 10px 7px rgba(43, 26, 10, 0.45)) drop-shadow(0 18px 16px rgba(43, 26, 10, 0.28));
       }
-      .drag-piece .piece-img { width: auto; height: calc(94% * var(--ph, 1) - var(--trim, 0px)); margin-bottom: 3%; display: block; }
+      .drag-piece .piece-img { width: auto; height: calc(80% * var(--ph, 1)); margin-bottom: 7%; display: block; }
       .coord {
         position: absolute; z-index: 4;
         font-size: clamp(8px, 1.8vw, 11px);

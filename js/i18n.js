@@ -93,10 +93,12 @@ export const I18N = {
   }
 };
 
-// Piece artwork file names: the checkerboard black-and-white PNG
-// set in assets/ — one file per piece, both colours. The file
-// names are fixed (never user input), so a piece image's src is
-// always built from these constants plus the piece's colour.
+// Piece artwork file names: the flat black-and-white PNG set in
+// assets/, renders of the original Cburnett vector pieces (the
+// Wikipedia/lichess set, chosen Dec 17, 2026) — one
+// file per piece, both colours. The file names are fixed (never
+// user input), so a piece image's src is always built from these
+// constants plus the piece's colour.
 export const PIECE_FILES = { K: "king", Q: "queen", R: "rook", B: "bishop", N: "knight", P: "pawn" };
 
 // Full piece names for the hover popup, per language. The popup says

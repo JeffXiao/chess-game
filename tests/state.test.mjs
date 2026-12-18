@@ -13,6 +13,7 @@
 // fixture, not a browser — the Playwright harness covers the real one.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 function makeClassList() {
   const set = new Set();
@@ -924,4 +925,50 @@ test("updateFullscreenButton tolerates a missing button", () => {
   assert.equal(view.isExpandedFallback(), true);
   view.setExpandedFallback(false, game, {});
   assert.equal(view.isExpandedFallback(), false);
+});
+
+// ---------- Cburnett piece set (Dec 17, 2026) ----------
+// Jeff chose the flat black-and-white Cburnett set — renders of
+// the original vector pieces (the Wikipedia/lichess set) — after
+// rejecting screenshot cutouts of the same set for their fuzzy
+// edges, replacing the checkerboard photographs. These two
+// tests lock the swap in: pieceImg must build the twelve asset
+// images with their pc-* classes, and the stylesheet must keep
+// the set's proportions (king 80% of a square;
+// queen 1.01, bishop 0.99, knight 0.96, rook and pawn 0.90 of
+// the king) on the shared 7% baseline — with no king trim and
+// no 7px lift left over from the old set. The harness measures
+// the same geometry in a real browser.
+
+test("pieceImg builds the twelve Cburnett-set images with pc-* classes", () => {
+  const names = { K: "king", Q: "queen", R: "rook", B: "bishop", N: "knight", P: "pawn" };
+  for (const [color, word] of [["w", "white"], ["b", "black"]]) {
+    for (const [letter, name] of Object.entries(names)) {
+      const img = view.pieceImg(color, letter, "piece");
+      assert.equal(img.src, `assets/${word}-${name}-transparent.png`);
+      assert.equal(img.className, `piece-img pc-${letter.toLowerCase()} piece`);
+      assert.equal(img.draggable, false);
+    }
+  }
+});
+
+test("piece sizing: --ph shares, 80% board formula, 7% baseline, no trim or lift", () => {
+  const css = readFileSync(new URL("../css/game.css", import.meta.url), "utf8");
+  // The measured shares of the king's height, one per type.
+  const shares = { k: "1", q: "1.01", b: "0.99", n: "0.96", r: "0.90", p: "0.90" };
+  for (const [cls, ph] of Object.entries(shares)) {
+    assert.match(css, new RegExp(`\\.pc-${cls} \\{ --ph: ${ph.replace(".", "\\.")}; \\}`),
+      `.pc-${cls} share`);
+  }
+  // Board and drag ghost share the king-height formula and the
+  // 7% baseline; tray and promotion chooser keep their fixed
+  // king heights (30px / 54px) times the same share.
+  assert.match(css, /\.sq \.piece \{[^}]*height: calc\(80% \* var\(--ph, 1\)\); margin-bottom: 7%;/);
+  assert.match(css, /\.drag-piece \.piece-img \{[^}]*height: calc\(80% \* var\(--ph, 1\)\); margin-bottom: 7%;/);
+  assert.match(css, /\.captured \.piece-img \{[^}]*height: calc\(30px \* var\(--ph, 1\)\);/);
+  assert.match(css, /\.promo-choices \.piece-img \{[^}]*height: calc\(54px \* var\(--ph, 1\)\);/);
+  // The old set's tweaks are gone, not just unused: no king trim
+  // variable and no 7px lift anywhere in the stylesheet.
+  assert.doesNotMatch(css, /--trim/);
+  assert.doesNotMatch(css, /translateY\(-7px\)/);
 });

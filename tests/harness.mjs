@@ -119,38 +119,49 @@ await check("no mode selector, share, or new-game button (Dec 9, 2026)", async (
   assert.equal(await page.locator("#levelsRow").count(), 1);
 });
 
-await check("pieces are checkerboard PNG images, kings shorter, lifted 7px", async () => {
-  // Every board piece is an <img> from the checker set — 2 kings,
-  // 2 queens, 4 bishops, 4 knights, 4 rooks, 16 pawns — and no
-  // glyph text remains on the board.
+await check("pieces are the Cburnett PNG set, measured proportions, 7% baseline", async () => {
+  // Every board piece is an <img> from the flat black-and-white
+  // Cburnett set (renders of the original vector pieces — the
+  // Wikipedia/lichess set, chosen Dec 17, 2026) — 2 kings,
+  // 2 queens, 4 bishops, 4 knights, 4 rooks, 16 pawns — no glyph
+  // text remains on the board, and every image actually loaded
+  // (naturalWidth > 0: no broken piece images).
   const counts = await page.evaluate(() => {
     const out = {};
     for (const img of document.querySelectorAll(".sq .piece-img")) {
       const m = img.getAttribute("src")?.match(/(white|black)-(king|queen|rook|bishop|knight|pawn)-transparent\.png$/);
       if (!m) return { bad: img.getAttribute("src") };
       out[m[2]] = (out[m[2]] || 0) + 1;
+      if (!img.complete || img.naturalWidth === 0) out.broken = (out.broken || 0) + 1;
     }
     out.text = [...document.querySelectorAll(".sq .piece")].filter((el) => el.tagName !== "IMG").length;
     return out;
   });
   assert.deepEqual(counts, { king: 2, queen: 2, bishop: 4, knight: 4, rook: 4, pawn: 16, text: 0 });
-  // Geometry: the king fills 94% of its square minus an 8px trim,
-  // and every piece stands on the shared baseline, 3% up plus a
-  // further 7px lift (translateY(-7px)). Each piece is measured
-  // against its own square.
+  // Geometry: the king fills 80% of its square, the queen 1.01×
+  // that (80.8%) and the pawn 0.90× (72%) — the Cburnett set's
+  // proportions — and every piece stands on the shared
+  // baseline 7% of the square up from the bottom edge, with no
+  // king trim and no extra lift. Each piece is measured against
+  // its own square.
   const geo = await page.evaluate(() => {
-    const liftOf = (img) => {
+    const measure = (img) => {
       const sq = img.closest(".sq").getBoundingClientRect();
       const r = img.getBoundingClientRect();
       return { sqH: sq.height, lift: sq.bottom - r.bottom, h: r.height };
     };
-    const king = liftOf(document.querySelector(".sq img.pc-k"));
-    const pawn = liftOf(document.querySelector(".sq img.pc-p"));
-    return { kingH: king.h, sqH: king.sqH, kingLift: king.lift, pawnLift: pawn.lift };
+    const king = measure(document.querySelector(".sq img.pc-k"));
+    const queen = measure(document.querySelector(".sq img.pc-q"));
+    const pawn = measure(document.querySelector(".sq img.pc-p"));
+    return { sqH: king.sqH, kingH: king.h, queenH: queen.h, pawnH: pawn.h,
+             kingLift: king.lift, queenLift: queen.lift, pawnLift: pawn.lift };
   });
-  assert.ok(Math.abs(geo.kingH - (0.94 * geo.sqH - 8)) < 2, `king height ${geo.kingH} vs ${0.94 * geo.sqH - 8}`);
-  assert.ok(Math.abs(geo.kingLift - (0.03 * geo.sqH + 7)) < 2, `king lift ${geo.kingLift}`);
-  assert.ok(Math.abs(geo.pawnLift - (0.03 * geo.sqH + 7)) < 2, `pawn lift ${geo.pawnLift}`);
+  assert.ok(Math.abs(geo.kingH - 0.80 * geo.sqH) < 2, `king height ${geo.kingH} vs ${0.80 * geo.sqH}`);
+  assert.ok(Math.abs(geo.queenH - 0.808 * geo.sqH) < 2, `queen height ${geo.queenH} vs ${0.808 * geo.sqH}`);
+  assert.ok(Math.abs(geo.pawnH - 0.72 * geo.sqH) < 2, `pawn height ${geo.pawnH} vs ${0.72 * geo.sqH}`);
+  for (const [name, lift] of [["king", geo.kingLift], ["queen", geo.queenLift], ["pawn", geo.pawnLift]]) {
+    assert.ok(Math.abs(lift - 0.07 * geo.sqH) < 2, `${name} lift ${lift} vs ${0.07 * geo.sqH}`);
+  }
 });
 
 await check("legal-move dots sit dead-centre in their squares (Dec 9, 2026)", async () => {
